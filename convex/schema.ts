@@ -271,6 +271,8 @@ export default defineSchema({
     enabled: v.boolean(),
     staleDays: v.number(),
     onSyncFail: v.boolean(),
+    // Optional Lapis app confirmation ("Sync completed.") after scheduled syncs. Off by default.
+    confirmSyncComplete: v.optional(v.boolean()),
     emailTo: v.optional(v.string()),
     webhookUrl: v.optional(v.string()),
     updatedAt: v.number(),

@@ -39,7 +39,7 @@ export function restoreFolderMessage(workspace: string, deviceSlug: string): str
 
 // Manual and scheduled sync use the same instructions after setup.
 export const SYNC_MESSAGE = `[[LAPIS_SYNC_INTERNAL]]
-Follow the instructions in ~/projects/lapis-sync/scripts/sync_prompt.md silently in this run. Keep required approvals. Send no progress or success messages. Report failures only as directed in that file.`;
+Follow the instructions in ~/projects/lapis-sync/scripts/sync_prompt.md silently in this run. Keep required approvals. Never send progress updates or short replies like "ok". On a silent scheduled run call scheduler_report_outcome with outcome "no_change" only and send no chat reply. Report failures or optional "Sync completed." confirmations only as directed in that file.`;
 
 /**
  * Asks the Lapis to run the device check: answer prompts, apply queued task
@@ -53,4 +53,4 @@ Work silently. Keep required approvals. First run this one shell command exactly
 ${INSTALL_COMMAND} > /dev/null
 \`\`\`
 
-If it fails, stop and report the download error only through scheduler_report_outcome for a scheduled run, or once in chat for a manual run. Otherwise follow ~/projects/lapis-sync/scripts/device_prompt.md in this run. Send no progress or success messages.`;
+If it fails, stop and report the download error only through scheduler_report_outcome for a scheduled run, or once in chat for a manual run. Otherwise follow ~/projects/lapis-sync/scripts/device_prompt.md in this run. On a scheduled success call scheduler_report_outcome with outcome "no_change" only and send no chat reply or "ok".`;

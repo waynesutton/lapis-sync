@@ -4,6 +4,7 @@
 
 ### Added
 
+- Silent overnight sync on Lapis by default, with failure notifications on by default and an optional `Sync completed.` confirmation toggle in Settings (off by default).
 - Delete a single saved file or chat. Later backups leave it out, and the copy on your Lapis isn’t touched. Settings lists what you deleted, with a button to allow it again.
 - Files opens as a list of project folders, each named after the chat that made it. Open one to browse, download it as a zip, or copy a message that tells the Lapis to put it back.
 - Image thumbnails and type labels such as md, png and py. Click a file to preview images, Markdown, code, text, audio and video.

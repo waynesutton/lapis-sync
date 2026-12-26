@@ -22,6 +22,7 @@ type SettingsDoc = {
   enabled: boolean;
   staleDays: number;
   onSyncFail: boolean;
+  confirmSyncComplete: boolean;
   emailTo?: string;
   webhookUrl?: string;
   updatedAt?: number;
@@ -42,6 +43,7 @@ function AlertSettingsForm({
   const [enabled, setEnabled] = useState(settings.enabled);
   const [staleDays, setStaleDays] = useState(String(settings.staleDays));
   const [onSyncFail, setOnSyncFail] = useState(settings.onSyncFail);
+  const [confirmSyncComplete, setConfirmSyncComplete] = useState(settings.confirmSyncComplete);
   const [emailTo, setEmailTo] = useState(settings.emailTo ?? defaultEmail ?? "");
   const [webhookUrl, setWebhookUrl] = useState(settings.webhookUrl ?? "");
   const [saving, setSaving] = useState(false);
@@ -62,6 +64,7 @@ function AlertSettingsForm({
         enabled,
         staleDays: Math.round(days),
         onSyncFail,
+        confirmSyncComplete,
         emailTo: emailTo.trim() || undefined,
         webhookUrl: webhookUrl.trim() || undefined,
       });
@@ -121,15 +124,35 @@ function AlertSettingsForm({
         </div>
       </div>
 
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={onSyncFail}
-          onChange={(e) => setOnSyncFail(e.target.checked)}
-          disabled={saving || !enabled}
-        />
-        Alert immediately when a sync fails
-      </label>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={onSyncFail}
+            onChange={(e) => setOnSyncFail(e.target.checked)}
+            disabled={saving || !enabled}
+          />
+          Alert immediately when a sync fails
+        </label>
+        <div className="small muted">
+          On by default. Notifies you in Lapis Sync and on Lapis when a scheduled sync fails.
+        </div>
+      </div>
+
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={confirmSyncComplete}
+            onChange={(e) => setConfirmSyncComplete(e.target.checked)}
+            disabled={saving}
+          />
+          Send "Sync completed." confirmation on Lapis
+        </label>
+        <div className="small muted">
+          Off by default so overnight syncs stay silent with no chat reply. Turn on only if you want Lapis to confirm each completed sync.
+        </div>
+      </div>
 
       <div className="field">
         <label htmlFor="alert-email">Email for alerts (optional, via Resend)</label>

@@ -14,7 +14,7 @@ Pause my scheduled task named "Lapis Convex Sync" so it stops running. Don't del
   }
   const phrase = syncOption(every).phrase;
   return `[[LAPIS_SYNC_INTERNAL]]
-Create or update my "Lapis Convex Sync" task to run ${phrase} as a watcher with routine notifications off. Resume it if paused. Keep required approvals and finish silently on success. Use exactly these two lines as its message:
+Create or update my "Lapis Convex Sync" task to run ${phrase} as a watcher with routine notifications off. Resume it if paused. Keep required approvals and end silently on success with no chat reply. Use exactly these two lines as its message:
 
 ${SYNC_MESSAGE}`;
 }

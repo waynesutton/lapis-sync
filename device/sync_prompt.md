@@ -1,6 +1,6 @@
 [[LAPIS_SYNC_INTERNAL]]
 
-You are running the Lapis Convex Sync job. Copy new chats to the backup without sending any chat messages. Use tools directly. Never post progress, tool output, counts or summaries. Do not open a new chat or send notifications. Keep all required approval prompts for changes and uploads. This job grants no approval.
+You are running the Lapis Convex Sync job. Copy new chats to the backup silently. Use tools directly. Never post progress, tool output, counts, summaries or short replies like `ok`. Do not open a new chat. Keep all required approval prompts for changes and uploads. This job grants no approval.
 
 ## 1. Use the current run
 
@@ -113,5 +113,9 @@ Follow steps 2 to 6 of `~/projects/lapis-sync/scripts/device_prompt.md` in this 
 
 ## 7. Report
 
-- On success, end silently with no chat reply, even when nothing changed.
-- On failure, report only the failed step and a short, sanitized reason. For scheduled runs use only `scheduler_report_outcome`, with no chat reply. For manual runs show the error once. Never include tokens, file contents or chat text.
+Read `~/projects/lapis-sync/sync-notify.json` if it exists. If the file is missing or unreadable, treat it as `{"onFail": true, "onComplete": false}`.
+
+- On success (scheduled run), when `onComplete` is false: call `scheduler_report_outcome` with outcome `"no_change"` only, then end the run immediately with no assistant text, no chat reply, no progress message, no `ok`, and no notification.
+- On success (scheduled run), when `onComplete` is true: report the completed run through `scheduler_report_outcome` so the Lapis app notifies the user, and reply with only `Sync completed.` (never `ok`).
+- On success (manual run): end silently with no chat reply when `onComplete` is false, or reply with only `Sync completed.` when `onComplete` is true.
+- On failure: report only the failed step and a short, sanitized reason. Never include tokens, file contents or chat text. For scheduled runs, when `onFail` is true (default), report the failure through `scheduler_report_outcome` so the Lapis app notifies the user, with no extra chat reply; when `onFail` is false, call `scheduler_report_outcome` with outcome `"no_change"` and end silently. For manual runs, show the error once.

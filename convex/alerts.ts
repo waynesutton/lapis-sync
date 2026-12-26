@@ -25,6 +25,7 @@ export type AlertSettingsData = {
   enabled: boolean;
   staleDays: number;
   onSyncFail: boolean;
+  confirmSyncComplete: boolean;
   emailTo?: string;
   webhookUrl?: string;
   updatedAt?: number;
@@ -37,15 +38,26 @@ export async function loadAlertSettings(ctx: QueryCtx | MutationCtx): Promise<Al
       enabled: true,
       staleDays: DEFAULT_STALE_DAYS,
       onSyncFail: true,
+      confirmSyncComplete: false,
     };
   }
   return {
     enabled: row.enabled,
     staleDays: row.staleDays,
     onSyncFail: row.onSyncFail,
+    confirmSyncComplete: row.confirmSyncComplete ?? false,
     emailTo: row.emailTo,
     webhookUrl: row.webhookUrl,
     updatedAt: row.updatedAt,
+  };
+}
+
+/** Notification flags sent to Lapis during scheduled syncs. Silent on success by default. */
+export async function loadSyncNotify(ctx: QueryCtx | MutationCtx) {
+  const settings = await loadAlertSettings(ctx);
+  return {
+    onFail: settings.enabled && settings.onSyncFail,
+    onComplete: settings.confirmSyncComplete,
   };
 }
 
@@ -120,6 +132,7 @@ export const getSettings = query({
     enabled: v.boolean(),
     staleDays: v.number(),
     onSyncFail: v.boolean(),
+    confirmSyncComplete: v.boolean(),
     emailTo: v.optional(v.string()),
     webhookUrl: v.optional(v.string()),
     updatedAt: v.optional(v.number()),
@@ -142,6 +155,7 @@ export const updateSettings = mutation({
     enabled: v.boolean(),
     staleDays: v.number(),
     onSyncFail: v.boolean(),
+    confirmSyncComplete: v.optional(v.boolean()),
     emailTo: v.optional(v.string()),
     webhookUrl: v.optional(v.string()),
   },
@@ -163,18 +177,19 @@ export const updateSettings = mutation({
       throw new ConvexError("Webhook URL must start with https://.");
     }
 
+    const existing = await ctx.db.query("alertSettings").first();
     const doc = {
       enabled: args.enabled,
       staleDays,
       onSyncFail: args.onSyncFail,
+      confirmSyncComplete: args.confirmSyncComplete ?? existing?.confirmSyncComplete ?? false,
       emailTo,
       webhookUrl,
       updatedAt: Date.now(),
     };
 
-    const existing = await ctx.db.query("alertSettings").first();
     if (existing) {
-      await ctx.db.patch(existing._id, doc);
+      await ctx.db.patch("alertSettings", existing._id, doc);
     } else {
       await ctx.db.insert("alertSettings", doc);
     }

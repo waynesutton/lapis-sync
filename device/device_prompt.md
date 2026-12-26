@@ -73,5 +73,6 @@ python3 ~/projects/lapis-sync/scripts/tasks.py report > /dev/null
 
 ## 7. Report
 
-- On success, end silently with no chat reply, even when nothing was queued. Answers go only to the website.
-- On failure, report only the failed step and a short, sanitized reason. For scheduled runs use only `scheduler_report_outcome`, with no chat reply. For manual runs show the error once. Never include tokens, file contents or chat text.
+- On success (scheduled run): call `scheduler_report_outcome` with outcome `"no_change"` only, then end the run immediately with no assistant text, no chat reply, no `ok`, and no notification. Answers go only to the website.
+- On success (manual run): end silently with no chat reply, even when nothing was queued. Answers go only to the website.
+- On failure: report only the failed step and a short, sanitized reason. Never include tokens, file contents or chat text. For scheduled runs, read `~/projects/lapis-sync/sync-notify.json` if it exists (default `{"onFail": true}`): when `onFail` is true, report the failure through `scheduler_report_outcome` with no extra chat reply; when `onFail` is false, call `scheduler_report_outcome` with outcome `"no_change"` and end silently. For manual runs, show the error once.

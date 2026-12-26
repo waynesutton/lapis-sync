@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { loadSyncNotify } from "./alerts";
 import { requireOwner } from "./lib/owner";
 
 const opValidator = v.union(v.literal("create"), v.literal("update"), v.literal("pause"), v.literal("resume"), v.literal("delete"));
@@ -125,11 +126,14 @@ export const cancel = mutation({
 export const pendingFor = internalQuery({
   args: { deviceId: v.id("devices") },
   handler: async (ctx, { deviceId }) => {
-    const rows = await ctx.db
-      .query("taskCommands")
-      .withIndex("by_device_status", (q) => q.eq("deviceId", deviceId).eq("status", "pending"))
-      .take(MAX_PENDING);
-    return rows.map((c) => ({
+    const [rows, syncNotify] = await Promise.all([
+      ctx.db
+        .query("taskCommands")
+        .withIndex("by_device_status", (q) => q.eq("deviceId", deviceId).eq("status", "pending"))
+        .take(MAX_PENDING),
+      loadSyncNotify(ctx),
+    ]);
+    const commands = rows.map((c) => ({
       id: c._id,
       op: c.op,
       externalId: c.externalId ?? null,
@@ -139,6 +143,7 @@ export const pendingFor = internalQuery({
       notify: c.notify ?? null,
       tz: c.tz ?? null,
     }));
+    return { commands, syncNotify };
   },
 });
 

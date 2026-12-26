@@ -33,6 +33,19 @@ def results_path():
     return sync_home() / "task-results.json"
 
 
+def notify_path():
+    return sync_home() / "sync-notify.json"
+
+
+def normalize_notify(raw):
+    if not isinstance(raw, dict):
+        return {"onFail": True, "onComplete": False}
+    return {
+        "onFail": raw.get("onFail", True) is not False,
+        "onComplete": raw.get("onComplete") is True,
+    }
+
+
 def describe(c):
     what = {
         "create": "create",
@@ -57,14 +70,18 @@ def replies_dir():
 
 
 def do_pending(client):
-    cmds = client.get("/sync/tasks/pending").get("commands") or []
+    pending = client.get("/sync/tasks/pending")
+    cmds = pending.get("commands") or []
+    sync_notify = normalize_notify(pending.get("syncNotify"))
     try:
         prompts = client.get("/sync/prompts/pending").get("prompts") or []
     except ApiError as e:
         # An older server has no prompts endpoint. Task changes still work.
         print("skip prompts: %s" % e, file=sys.stderr)
         prompts = []
-    write_json(commands_path(), {"commands": cmds, "prompts": prompts})
+    # Keep notification preferences in their own file so do_report never deletes them.
+    write_json(notify_path(), sync_notify)
+    write_json(commands_path(), {"commands": cmds, "prompts": prompts, "syncNotify": sync_notify})
     if not cmds:
         print("no pending task changes")
     else:

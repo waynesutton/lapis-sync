@@ -332,8 +332,8 @@ device({
   path: "/sync/tasks/pending",
   method: "GET",
   handler: deviceRoute(async (ctx, _req, device) => {
-    const commands = await ctx.runQuery(internal.tasks.pendingFor, { deviceId: device.deviceId });
-    return json({ ok: true, commands });
+    const { commands, syncNotify } = await ctx.runQuery(internal.tasks.pendingFor, { deviceId: device.deviceId });
+    return json({ ok: true, commands, syncNotify });
   }),
 });
 

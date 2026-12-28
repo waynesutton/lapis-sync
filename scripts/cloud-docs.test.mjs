@@ -5,6 +5,11 @@ import test from "node:test";
 const docs = new URL("../docs/cloud/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, docs), "utf8");
 const pages = readdirSync(docs).filter((name) => name.endsWith(".md"));
+// Vite serves these from the skill folder.
+const skillFiles = {
+  "/docs/lapis-webapps-design.md": "../skills/lapis-webapps/DESIGN.md",
+  "/docs/lapis-webapps-skill.md": "../skills/lapis-webapps/SKILL.md",
+};
 const targets = (md) =>
   Array.from(md.matchAll(/\]\((\/[^)]+)\)/g), (m) => m[1]);
 const index = targets(read("index.md"));
@@ -21,7 +26,9 @@ test("Every public topic has a page and a Markdown link", () => {
 test("Internal links, device icons and pixel frames resolve", () => {
   for (const name of pages) {
     for (const link of targets(read(name))) {
-      if (/^\/docs\/[\w-]+(\.md)?$/.test(link)) {
+      if (skillFiles[link]) {
+        assert.ok(existsSync(new URL(skillFiles[link], import.meta.url)), link);
+      } else if (/^\/docs\/[\w-]+(\.md)?$/.test(link)) {
         assert.ok(
           pages.includes(link.split("/")[2].replace(/\.md$/, "") + ".md"),
           link,
@@ -56,7 +63,10 @@ test("Internal links, device icons and pixel frames resolve", () => {
 });
 
 test("Each gallery example has a preview and both code languages", () => {
-  const examples = targets(read("gallery.md")).filter((t) => t.endsWith(".md"));
+  // Web apps open in a browser, so they have no 1-bit frame or Rust sample.
+  const examples = targets(read("gallery.md")).filter(
+    (t) => t.endsWith(".md") && t !== "/docs/webapps.md",
+  );
   assert.equal(new Set(examples).size, 30);
   for (const url of examples) {
     const md = read(url.split("/")[2]);
@@ -85,4 +95,16 @@ test("The hosting guide links directly to the current GitHub template", () => {
   for (const page of pages) {
     assert.doesNotMatch(read(page), /github\.com\/waynesutton\/lapis-cloud/i, page);
   }
+});
+
+test("The web app starter CSS, theme table and frontmatter use the same colors", () => {
+  const design = readFileSync(new URL("../skills/lapis-webapps/DESIGN.md", import.meta.url), "utf8");
+  const pick = (re) => Object.fromEntries(Array.from(design.matchAll(re), ([, name, ...values]) => [name, values.join(" ")]));
+  const css = pick(/--([\w-]+): light-dark\((#\w+), (#\w+)\)/g);
+  assert.equal(Object.keys(css).length, 22);
+  assert.deepEqual(pick(/^\| `([\w-]+)` \| `(#\w+)` \| `(#\w+)` \|$/gm), css);
+  assert.deepEqual(
+    pick(/^ {2}([\w-]+): "(#\w+)"$/gm),
+    Object.fromEntries(Object.entries(css).map(([name, value]) => [name, value.split(" ")[0]])),
+  );
 });

@@ -28,7 +28,7 @@ function inline(text: string) {
     });
 }
 
-function Sample({ samples }: { samples: { lang: string; code: string }[] }) {
+export function Sample({ samples }: { samples: { lang: string; code: string }[] }) {
   const [choice, setChoice] = useState(0);
   const [status, setStatus] = useState("Copy");
   async function copy() {
@@ -63,7 +63,7 @@ function Sample({ samples }: { samples: { lang: string; code: string }[] }) {
           {status}
         </button>
       </div>
-      <pre tabIndex={0}>
+      <pre tabIndex={0} className={samples[choice].lang === "Message" ? "doc-wrap" : undefined}>
         <code>{samples[choice].code}</code>
       </pre>
     </div>
@@ -150,13 +150,20 @@ export function DocArticle({ body }: { body: string }) {
               ? "Rust"
               : name.endsWith("sh")
                 ? "Shell"
-                : "Frame sequence",
+                : name.endsWith("prompt")
+                  ? "Message"
+                  : "Frame sequence",
           code: lines.slice(0, -1).join("\n"),
         });
       }
       return <Sample key={i} samples={samples} />;
     }
     const lines = part.split("\n");
+    const picture = part.match(/^!\[(.*?)\]\((\/docs\/images\/[\w-]+\.png)\)$/);
+    if (picture)
+      return (
+        <img key={i} className="doc-picture" width={1280} height={768} src={picture[2]} alt={picture[1]} />
+      );
     if (part.startsWith("!["))
       return (
         <div key={i} className="doc-frames">

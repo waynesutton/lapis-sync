@@ -12,7 +12,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { DocArticle } from "./DocArticle";
+import designFile from "../../skills/lapis-webapps/DESIGN.md?raw";
+import { DocArticle, Sample } from "./DocArticle";
 import "./docs.css";
 
 const sources = import.meta.glob<string>("../../docs/cloud/*.md", {
@@ -106,6 +107,16 @@ function Start() {
         Python or Rust example.
       </p>
       <Tiles items={["display", "buttons", "kpi"]} />
+      <div className="doc-line">
+        <h2>Build a web app</h2>
+        <Link to="/docs/webapps">
+          Web app design <ArrowRight size={16} />
+        </Link>
+      </div>
+      <p>
+        Give your Lapis one design file and it builds browser apps that match
+        Lapis Sync. Open them from Settings &gt; Web apps.
+      </p>
       <div className="doc-links">
         {["playbook", "skeleton", "protocol", "official-docs"].map((key) => (
           <Link key={key} to={url(key)}>
@@ -310,12 +321,33 @@ export default function Docs() {
               {slug === "index" ? (
                 <Start />
               ) : slug === "gallery" ? (
-                screens.map((g) => (
-                  <section key={g.group}>
-                    <h2>{g.group}</h2>
-                    <Tiles items={g.ids} />
+                <>
+                  {screens.map((g) => (
+                    <section key={g.group}>
+                      <h2>{g.group}</h2>
+                      <Tiles items={g.ids} />
+                    </section>
+                  ))}
+                  <section>
+                    <h2>Web apps</h2>
+                    <p>
+                      These open in a browser from the Lapis app. They don’t use
+                      the built-in display.
+                    </p>
+                    <div className="doc-tiles">
+                      <Link to="/docs/webapps">
+                        <img
+                          width={1280}
+                          height={768}
+                          loading="lazy"
+                          src="/docs/images/webapps-starter.png"
+                          alt=""
+                        />
+                        {title("webapps")}
+                      </Link>
+                    </div>
                   </section>
-                ))
+                </>
               ) : (
                 <>
                   {screens.some((g) => g.ids.includes(slug)) && (
@@ -324,6 +356,12 @@ export default function Docs() {
                     </Link>
                   )}
                   <DocArticle body={page.body} />
+                  {slug === "webapps" && (
+                    <>
+                      <h2>The design file</h2>
+                      <Sample samples={[{ lang: "DESIGN.md", code: designFile }]} />
+                    </>
+                  )}
                 </>
               )}
               {index > 0 && (

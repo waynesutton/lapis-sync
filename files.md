@@ -67,6 +67,7 @@
 - `convex/lib/owner.ts` checks access for each protected request.
 - `src/pages/Docs.tsx` renders public search, the pinned Pamir link, guide navigation, screen previews and the gallery. `src/pages/DocArticle.tsx` renders Markdown, anchors and code samples. `src/pages/docs.css` styles light, dark and mobile layouts.
 - `docs/cloud/*.md` supplies the public pages and raw Markdown emitted by `vite.config.ts`. The index defines navigation. `public/docs/screens/` holds the simulated 1-bit frames.
+- `skills/lapis-webapps/` holds the agent skill and the only copy of the web app design file. `vite.config.ts` serves both files under `/docs/`, `docs/cloud/webapps.md` explains how to use them and `src/pages/Docs.tsx` shows the design file on that page.
 - `scripts/check-pamir.mjs` compares the official index and full reference against `docs/pamir.json`. Accepting a review updates the fingerprints and official directory.
 - `scripts/cloud-docs.test.mjs` checks the public page index, internal links, code languages and frame dimensions.
 - `src/pages/SignIn.tsx` shows Google login when it is configured, the password form, and account creation when registration and a private setup code are configured.

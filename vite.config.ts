@@ -23,8 +23,13 @@ function siteUrlTags(origin: string | undefined): Plugin {
 
 // Only the public guides get raw URLs. The other project notes stay out of dist.
 function markdownPages(): Plugin {
-  const pages = () => readdirSync('docs/cloud').filter(name => name.endsWith('.md'))
-  const source = (name: string) => readFileSync('docs/cloud/' + name, 'utf8')
+  // The skill folder holds the only copy of these two, so the site can't fall behind it.
+  const skill: Record<string, string> = {
+    'lapis-webapps-design.md': 'skills/lapis-webapps/DESIGN.md',
+    'lapis-webapps-skill.md': 'skills/lapis-webapps/SKILL.md',
+  }
+  const pages = () => [...readdirSync('docs/cloud').filter(name => name.endsWith('.md')), ...Object.keys(skill)]
+  const source = (name: string) => readFileSync(skill[name] ?? 'docs/cloud/' + name, 'utf8')
   return {
     name: 'cloud-docs',
     configureServer(server) {

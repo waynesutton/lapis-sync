@@ -364,6 +364,11 @@
   margin-top: 12px;
   color: var(--mut);
 }
+.cloud .doc-picture {
+  margin: 20px 0 24px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+}
 .doc-code {
   background: #1c1b19;
   color: #f4f0ea;
@@ -390,6 +395,10 @@
   padding: 20px;
   line-height: 1.7;
   tab-size: 4;
+}
+.doc-code .doc-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .doc-code pre code {
   padding: 0;

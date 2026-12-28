@@ -16,6 +16,10 @@ Back up your Lapis One or build an app for its screen. Lapis Sync is independent
 - [Lapis One app playbook](/docs/playbook) · [Markdown](/docs/playbook.md)
 - [Device icons](/docs/device-icons) · [Markdown](/docs/device-icons.md)
 
+## Web apps
+
+- [Web app design](/docs/webapps) · [Markdown](/docs/webapps.md)
+
 ## Foundations
 
 - [Display & layout grid](/docs/display) · [Markdown](/docs/display.md)

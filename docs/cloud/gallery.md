@@ -40,3 +40,9 @@ Browse 30 examples for the 400 × 240 display. Each includes a simulated screen 
 - [Notification inbox](/docs/inbox) · [Markdown](/docs/inbox.md)
 - [Card game table](/docs/cards) · [Markdown](/docs/cards.md)
 - [Settings screen](/docs/settings) · [Markdown](/docs/settings.md)
+
+## Web apps
+
+These open in a browser from the Lapis app. They don't use the built-in display.
+
+- [Web app design](/docs/webapps) · [Markdown](/docs/webapps.md)

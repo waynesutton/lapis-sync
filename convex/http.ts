@@ -6,7 +6,7 @@ import { env, httpAction, type ActionCtx } from "./_generated/server";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { sha256Hex } from "./lib/crypto";
-import { redactSecrets } from "./lib/redact";
+import { redactChat, redactJson, redactSecrets } from "./lib/redact";
 import { mcp } from "./mcp";
 
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
@@ -46,7 +46,7 @@ function maxFileBytes() {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_FILE_BYTES;
 }
 
-type Device = { deviceId: Id<"devices">; slug: string };
+type Device = { deviceId: Id<"devices">; slug: string; canRestore: boolean };
 
 async function deviceTokenHash(req: Request) {
   const header = req.headers.get("Authorization") ?? "";
@@ -59,7 +59,14 @@ async function authDevice(ctx: ActionCtx, req: Request): Promise<Device> {
   const tokenHash = await deviceTokenHash(req);
   const res = await ctx.runMutation(internal.devices.authenticate, { tokenHash });
   if (!res.ok) throw new HttpError(res.status, res.error);
-  return { deviceId: res.deviceId, slug: res.slug };
+  return { deviceId: res.deviceId, slug: res.slug, canRestore: res.canRestore };
+}
+
+/** A device token uploads. Reading the backup back needs the owner to open restores on the website. */
+function needRestore(device: Device) {
+  if (!device.canRestore) {
+    throw new HttpError(403, "Restores are off. On your Lapis Sync site open Devices, choose Allow restore, then run this again");
+  }
 }
 
 async function readJson(req: Request): Promise<Record<string, unknown>> {
@@ -212,7 +219,7 @@ device({
       need(s && str(s.id) && num(s.created_at) && num(s.updated_at), "each session needs id, created_at, updated_at");
       return {
         id: s.id,
-        title: str(s.title) ? redactSecrets(s.title).slice(0, 500) : null,
+        title: str(s.title) ? redactChat(s.title).slice(0, 500) : null,
         cwd: str(s.cwd) ? s.cwd.slice(0, 1024) : null,
         workspace: str(s.workspace) ? s.workspace.slice(0, 256) : null,
         archived: !!s.archived,
@@ -226,7 +233,7 @@ device({
         "each message needs session_id, seq, role, text, created_at");
       // Hash text+role so a later edit replaces the row and a resend is a no-op.
       // Strip NULs, and scrub keys and tokens pasted into a chat so they never land in the backup.
-      const text = redactSecrets(m.text.replace(/\0/g, ""));
+      const text = redactChat(m.text.replace(/\0/g, ""));
       cleanMessages.push({
         id: m.id == null ? null : String(m.id),
         session_id: m.session_id,
@@ -259,16 +266,17 @@ device({
     for (const s of snapshots as any[]) {
       need(s && SNAPSHOT_KINDS.has(s.kind), `snapshot kind must be one of ${[...SNAPSHOT_KINDS].join(", ")}`);
       need(num(s.capturedAt), "snapshot capturedAt must be a number (ms)");
-      const data = JSON.stringify(s.data ?? null);
-      need(data.length <= MAX_SNAPSHOT_BYTES, `snapshot ${s.kind} over 512 KB`);
-      const redactedFields = Array.isArray(s.redactedFields) ? s.redactedFields.filter(str).slice(0, 500) : [];
+      need(JSON.stringify(s.data ?? null).length <= MAX_SNAPSHOT_BYTES, `snapshot ${s.kind} over 512 KB`);
+      // The scripts filter this too. A Lapis with older scripts may not.
+      const redactedFields: string[] = Array.isArray(s.redactedFields) ? s.redactedFields.filter(str) : [];
+      const data = redactJson(s.data ?? null, redactedFields);
       clean.push({
         kind: s.kind,
         schemaVersion: num(s.schemaVersion) ? s.schemaVersion : 1,
         capturedAt: s.capturedAt,
-        data: s.data ?? null,
-        redactedFields,
-        sha256: await sha256Hex(data),
+        data,
+        redactedFields: [...new Set(redactedFields)].slice(0, 500),
+        sha256: await sha256Hex(JSON.stringify(data)),
       });
     }
     return json(await ctx.runMutation(internal.ingest.snapshots, { deviceId: device.deviceId, batchId, snapshots: clean }));
@@ -288,9 +296,9 @@ device({
       return {
         provider: c.provider,
         connected: !!c.connected,
-        accountLabel: str(c.accountLabel) ? c.accountLabel.slice(0, 200) : null,
+        accountLabel: str(c.accountLabel) ? redactSecrets(c.accountLabel).slice(0, 200) : null,
         services: Array.isArray(c.services) ? c.services.filter(str).slice(0, 50) : [],
-        status: str(c.status) ? c.status.slice(0, 200) : null,
+        status: str(c.status) ? redactSecrets(c.status).slice(0, 200) : null,
       };
     });
     return json(await ctx.runMutation(internal.ingest.connectors, { deviceId: device.deviceId, batchId, connectors: clean }));
@@ -309,11 +317,11 @@ device({
       need(t && str(t.externalId) && str(t.name) && str(t.schedule), "each task needs externalId, name, schedule");
       return {
         externalId: t.externalId,
-        name: t.name.slice(0, 200),
+        name: redactChat(t.name).slice(0, 200),
         schedule: t.schedule.slice(0, 200),
         tz: str(t.tz) ? t.tz : null,
         enabled: t.enabled !== false,
-        message: str(t.message) ? t.message.slice(0, 20_000) : "",
+        message: str(t.message) ? redactChat(t.message).slice(0, 20_000) : "",
       };
     });
     return json(
@@ -346,7 +354,7 @@ device({
     need(Array.isArray(list) && list.length <= 100, "results must be an array of at most 100");
     const results = (list as any[]).map((r) => {
       need(r && str(r.id) && typeof r.ok === "boolean", "each result needs id and ok");
-      return { id: r.id.slice(0, 64), ok: r.ok, error: str(r.error) ? r.error.slice(0, 500) : undefined };
+      return { id: r.id.slice(0, 64), ok: r.ok, error: str(r.error) ? redactSecrets(r.error).slice(0, 500) : undefined };
     });
     return json({ ok: true, ...(await ctx.runMutation(internal.tasks.recordResults, { deviceId: device.deviceId, results })) });
   }),
@@ -375,7 +383,7 @@ device({
         id: r.id.slice(0, 64),
         ok: r.ok,
         // Never store a key or token, even if the agent echoed one.
-        reply: redactSecrets(r.reply.replace(/\0/g, "")).slice(0, 60_000),
+        reply: redactChat(r.reply.replace(/\0/g, "")).slice(0, 60_000),
       };
     });
     return json({ ok: true, ...(await ctx.runMutation(internal.prompts.recordResults, { deviceId: device.deviceId, results })) });
@@ -402,18 +410,20 @@ device({
   handler: deviceRoute(async (ctx, req, device) => {
     const body = await readJson(req);
     need(str(body.runId), "runId required");
-    const skipped = Array.isArray(body.skipped)
-      ? (body.skipped as any[])
-          .filter((s) => s && str(s.path) && str(s.reason))
-          .map((s) => ({ path: s.path.slice(0, 1024), reason: s.reason.slice(0, 200) }))
-      : undefined;
+    const notes = (list: unknown) =>
+      Array.isArray(list)
+        ? (list as any[])
+            .filter((s) => s && str(s.path) && str(s.reason))
+            .map((s) => ({ path: s.path.slice(0, 1024), reason: s.reason.slice(0, 200) }))
+        : undefined;
     await ctx.runMutation(internal.ingest.finishRun, {
       deviceId: device.deviceId,
       runId: body.runId as Id<"runs">,
       status: body.status === "error" ? "error" : "ok",
-      error: str(body.error) ? body.error : undefined,
+      error: str(body.error) ? redactSecrets(body.error) : undefined,
       skippedCount: num(body.skippedCount) ? body.skippedCount : undefined,
-      skipped,
+      skipped: notes(body.skipped),
+      unchecked: notes(body.unchecked),
     });
     return json({ ok: true });
   }),
@@ -499,12 +509,15 @@ device({
 });
 
 // Restore: manifest of another (or this) device's files, then each file's bytes.
+// Reading any content needs an open restore. A device may always list its own file
+// names and hashes, because the nightly backup compares them to skip unchanged files.
 device({
   path: "/sync/restore/files",
   method: "GET",
   handler: deviceRoute(async (ctx, req, device) => {
     const url = new URL(req.url);
     const deviceSlug = url.searchParams.get("device") || device.slug;
+    if (deviceSlug !== device.slug) needRestore(device);
     const cursor = url.searchParams.get("cursor");
     const page = await ctx.runQuery(internal.ingest.fileManifest, {
       deviceSlug,
@@ -519,7 +532,8 @@ device({
 device({
   path: "/sync/restore/file",
   method: "GET",
-  handler: deviceRoute(async (ctx, req) => {
+  handler: deviceRoute(async (ctx, req, device) => {
+    needRestore(device);
     const id = new URL(req.url).searchParams.get("id") ?? "";
     const f = await ctx.runQuery(internal.ingest.fileForDownload, { fileId: id });
     if (!f) throw new HttpError(404, "file not found");
@@ -542,6 +556,7 @@ device({
   path: "/sync/restore/snapshots",
   method: "GET",
   handler: deviceRoute(async (ctx, req, device) => {
+    needRestore(device);
     const deviceSlug = new URL(req.url).searchParams.get("device") || device.slug;
     const out = await ctx.runQuery(internal.ingest.latestSnapshots, { deviceSlug });
     if (!out) throw new HttpError(404, `no device with slug ${deviceSlug}`);
@@ -553,6 +568,7 @@ device({
   path: "/sync/restore/chats",
   method: "GET",
   handler: deviceRoute(async (ctx, req, device) => {
+    needRestore(device);
     const url = new URL(req.url);
     const kind = url.searchParams.get("kind") === "messages" ? "messages" : "sessions";
     const page = await ctx.runQuery(internal.exportChats.page, {

@@ -2,6 +2,10 @@
 
 Check the file paths before writing anything to a new or reset Lapis. You’ll need the device scripts and a valid token for the deployment that holds the backup.
 
+## Allow the restore
+
+Open [Devices & tokens](/devices) and choose **Allow restore** for the Lapis you’re restoring onto. Its token can read the backup for one hour. The rest of the time it can only upload. If the hour runs out, choose it again and rerun the command. Files that already match are skipped.
+
 ## Inspect the manifest
 
 From the scripts directory on Lapis, list the workspaces and file counts.
@@ -36,4 +40,4 @@ Missing files come back, and you’re asked before a changed file is replaced. K
 
 ## If you lost a device
 
-Revoke its token in [Devices & tokens](/devices) and issue a new one. Each valid device token can read all backups on its deployment.
+Revoke its token in [Devices & tokens](/devices) and issue a new one. A lost token can’t read your backup unless you had just chosen Allow restore. Revoking it ends that too.

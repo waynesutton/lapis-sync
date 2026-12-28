@@ -88,6 +88,8 @@ export default defineSchema({
     lastStaleAlertAt: v.optional(v.number()),
     // When the "files haven't backed up" reminder fired. One per gap.
     lastFilesAlertAt: v.optional(v.number()),
+    // The owner opened restores until this time. Outside it the device token can't read the backup.
+    restoreUntil: v.optional(v.number()),
   })
     .index("by_slug", ["slug"])
     .index("by_tokenHash", ["tokenHash"]),
@@ -113,6 +115,10 @@ export default defineSchema({
     skippedCount: v.optional(v.number()),
     // Capped list so one huge manifest can't blow the document size limit.
     skipped: v.optional(
+      v.array(v.object({ path: v.string(), reason: v.string() })),
+    ),
+    // Saved, but in a format the key filter can't open, such as a PDF.
+    unchecked: v.optional(
       v.array(v.object({ path: v.string(), reason: v.string() })),
     ),
     error: v.optional(v.string()),
@@ -265,6 +271,16 @@ export default defineSchema({
     .index("by_device_created", ["deviceId", "createdAt"])
     .index("by_device_status", ["deviceId", "status", "createdAt"])
     .index("by_device_week", ["deviceId", "weekKey", "createdAt"]),
+
+  // End dates for AI agent tokens that have one. The MCP component keeps the tokens
+  // themselves and has no expiry for them. See convex/agentTokens.ts.
+  agentTokenExpiry: defineTable({
+    userId: v.id("users"),
+    connectionId: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_connection", ["connectionId"])
+    .index("by_user", ["userId"]),
 
   // Deployment-wide sync reminder and failure alert preferences.
   alertSettings: defineTable({

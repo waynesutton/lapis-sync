@@ -9,13 +9,15 @@ Usage:
   python3 backup.py --state                 print server counts for this device
 
 File options: --root DIR (repeatable), --max-file-mb N (default 10), --max-files N.
-Secrets are never uploaded: secret-looking paths are skipped and text files are
-redacted before hashing and upload. The manifest records both.
+Secrets are kept back in three ways: secret-looking paths are skipped, text files are
+redacted before hashing and upload, and a zip or other binary that holds a known key
+format is skipped. The manifest records all three, plus files nobody could check.
 """
 
 import argparse
 import fnmatch
 import glob
+import io
 import json
 import locale
 import mimetypes
@@ -26,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +37,7 @@ from lapis_common import (  # noqa: E402
     Client,
     content_id,
     dumps,
+    find_key,
     human_bytes,
     projects_dir,
     redact_text,
@@ -75,7 +79,12 @@ PRUNE_DIRS = {
     ".svelte-kit": "build output",
     ".convex": "cache",
 }
-SECRET_DIRS = {".ssh", "secrets", "keyring", "keyrings", ".gnupg", ".password-store"}
+SECRET_DIRS = {".ssh", "secrets", "keyring", "keyrings", ".gnupg", ".password-store",
+               ".aws", ".azure", ".docker", ".kube", ".gcloud",
+               # The Voice app keeps its keys, notes and drafts here. Never list or read them.
+               "lapis-face", "lapis-voice-recovery"}
+# The Lapis memory stays on the Lapis, even if someone passes its folder as --root.
+MEMORY_DIR = "lapis-memory"
 
 SECRET_FILE_GLOBS = [
     ".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.keystore", "*.jks",
@@ -84,8 +93,23 @@ SECRET_FILE_GLOBS = [
     "*keyring*", "*.keychain*", "credentials", "credentials.*", "*credentials*.json",
     ".netrc", ".npmrc", ".pypirc", ".git-credentials", ".htpasswd",
     "token", "token.*", "tokens", "tokens.*", "*.token", "*_token", "*-token", "*_token.*", "*-token.*",
-    "*secret*", "voice.json", "service-account*.json", "*.sqlite-wal", ".DS_Store",
+    "*secret*", "voice.json*", "openai.json*", "voice-request.json", "*.cred", "*.cred.*", "setup-code*",
+    "service-account*.json", "*.sqlite-wal", ".DS_Store",
+    "auth.json", ".envrc", ".dev.vars", "dev.vars", "service_account*.json", "*adminsdk*.json",
+    "*.kdbx", "*.kdb", "*.1pux", "*.agilekeychain", "*.opvault", "*.keychain-db", "wallet.dat",
+] + [
+    # Lists people write by hand. Code such as passwords.py or api-keys.tsx is still backed up.
+    name + ext
+    for name in ("password", "passwords", "passcodes", "logins", "api-keys", "api_keys", "apikeys", "keys")
+    for ext in (".txt", ".md", ".csv", ".rtf", ".pdf", ".docx", ".xlsx", ".numbers")
 ]
+# Too broad for names inside a zip, where one match drops the whole zip.
+LOOSE_GLOBS = {"*secret*", "history", "token.*", "tokens.*", "*_token.*", "*-token.*", "*cookies*", ".ds_store"}
+
+# Compressed in a way this script can't open.
+SEALED = (".gz", ".tgz", ".bz2", ".xz", ".zst", ".7z", ".rar", ".pdf")
+MAX_ZIP_ENTRY = 20 * 1024 * 1024
+MAX_ZIP_TOTAL = 100 * 1024 * 1024
 
 CONFIG_GLOBS = [
     "package.json", "tsconfig*.json", "jsconfig*.json", "*.toml", "*.ini", "*.cfg", "*.conf",
@@ -114,10 +138,64 @@ def secret_path_reason(parts):
 def prune_reason(dirname):
     if dirname in PRUNE_DIRS:
         return PRUNE_DIRS[dirname]
+    if dirname == MEMORY_DIR:
+        return "Lapis memory stays on the Lapis"
     low = dirname.lower()
     if dirname in SECRET_DIRS or "chromium" in low or "google-chrome" in low:
         return "secret folder"
     return None
+
+
+def root_reason(root):
+    """A folder passed as --root must not lead into the memory or a secret folder."""
+    for part in root.resolve().parts:
+        if part == MEMORY_DIR or part in SECRET_DIRS:
+            return prune_reason(part)
+    return None
+
+
+def check_zip(raw):
+    """Look inside a zip, or a docx or xlsx, which are zips too. Returns (skip, unchecked) reasons."""
+    try:
+        total = 0
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                name = info.filename
+                base = name.split("/")[-1].lower()
+                if any(fnmatch.fnmatchcase(base, p.lower()) for p in SECRET_FILE_GLOBS if p.lower() not in LOOSE_GLOBS):
+                    return "zip holds a secret file (%s)" % name, None
+                total += info.file_size
+                if info.flag_bits & 1:
+                    return None, "zip has a password"
+                if info.file_size > MAX_ZIP_ENTRY or total > MAX_ZIP_TOTAL:
+                    return None, "zip too large to look inside"
+                if base.endswith(SEALED + (".zip",)):
+                    return None, "zip holds another archive (%s)" % name
+                rule = find_key(z.read(info))
+                if rule:
+                    return "zip holds a key (%s in %s)" % (rule, name), None
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError, ValueError):
+        return None, "zip could not be opened"
+    except Exception as e:  # zlib.error and friends: a damaged zip must not stop the backup.
+        return None, "zip could not be opened (%s)" % e.__class__.__name__
+    return None, None
+
+
+def check_binary(raw, name):
+    """Binary files can't be edited safely, so one that holds a key is left out. Returns (skip, unchecked)."""
+    # Nobody pastes a key into the bytes of a photo or a song, and these are most of the data.
+    if (mimetypes.guess_type(name)[0] or "").startswith(("image/", "audio/", "video/")):
+        return None, None
+    rule = find_key(raw)
+    if rule:
+        return "holds a key (%s)" % rule, None
+    if raw[:4] == b"PK\x03\x04":
+        return check_zip(raw)
+    if name.lower().endswith(SEALED):
+        return None, "compressed, not checked for keys"
+    return None, None
 
 
 def redact_json(obj, path="", fields=None, drop=True):
@@ -229,13 +307,8 @@ def collect_snapshots():
         settings["selection"], _ = redact_json(read_json_file(sel), "selection", fields)
     else:
         notes.append("no %s" % sel)
-    face = {}
-    for p in sorted((cfg / "lapis-face").glob("*.json")):
-        face[p.stem], _ = redact_json(read_json_file(p), "face.%s" % p.stem, fields)
-    if face:
-        settings["face"] = face
-    else:
-        notes.append("no %s/*.json" % (cfg / "lapis-face"))
+    # ~/.config/lapis-face is left alone on purpose. It holds the Voice app's keys,
+    # and hiding them after reading the files is weaker than not opening them.
     audio = lapis_hw("audio", notes)
     if audio is not None:
         settings["audio"], _ = redact_json(audio, "audio", fields)
@@ -373,7 +446,7 @@ def load_tasks(path):
             "schedule": str(schedule) if not isinstance(schedule, (dict, list)) else json.dumps(schedule),
             "tz": t.get("tz") or t.get("timezone"),
             "enabled": t.get("enabled", True) is not False,
-            "message": redact_text(str(msg)),
+            "message": redact_text(str(msg), chat=True),
         })
     return tasks
 
@@ -496,6 +569,10 @@ def scan(roots, cap, max_files):
         if not root.is_dir():
             skipped.append({"path": str(root), "reason": "root not found"})
             continue
+        blocked = root_reason(root)
+        if blocked:
+            skipped.append({"path": root.name + "/", "reason": blocked})
+            continue
         prefix = root_prefix(root)
         is_snap = root.resolve() == snap_root
         for dirpath, dirnames, filenames in os.walk(str(root), followlinks=False):
@@ -542,6 +619,10 @@ def scan(roots, cap, max_files):
                 except OSError as e:
                     skipped.append({"path": rel, "reason": "unreadable (%s)" % e.__class__.__name__})
                     continue
+                skip, unchecked = (None, None) if is_text else check_binary(data, fname)
+                if skip:
+                    skipped.append({"path": rel, "reason": skip, "size": size})
+                    continue
                 first = rel.split("/")[0]
                 included.append({
                     "path": rel,
@@ -554,6 +635,7 @@ def scan(roots, cap, max_files):
                     "kind": file_kind(parts, is_snap),
                     "workspace": first if first.startswith("workspace-") else None,
                     "redactions": hits,
+                    "unchecked": unchecked,
                 })
     included.sort(key=lambda f: f["path"])
     if max_files is not None and len(included) > max_files:
@@ -577,6 +659,7 @@ def write_manifest(included, skipped, roots, cap, mode, daily=False):
             "includedBytes": sum(f["size"] for f in included),
             "skipped": len(skipped),
             "redactedFiles": sum(1 for f in included if f["redactions"]),
+            "uncheckedFiles": sum(1 for f in included if f["unchecked"]),
         },
         "included": [{k: v for k, v in f.items() if k != "local"} for f in included],
         "skipped": skipped,
@@ -593,13 +676,16 @@ def print_manifest(included, skipped, verbose=True):
             if f["redactions"]:
                 note = "  [%d redaction(s): %s]" % (
                     len(f["redactions"]), ", ".join(sorted(set(r["rule"] for r in f["redactions"]))))
+            if f["unchecked"]:
+                note = "  [not checked: %s]" % f["unchecked"]
             print("  %-60s %10s  %-9s%s" % (f["path"], human_bytes(f["size"]), f["kind"], note))
         print("Skipped:")
         for s in skipped:
             print("  %-60s %s" % (s["path"], s["reason"]))
     total = sum(f["size"] for f in included)
-    print("Total: %d files, %s included; %d skipped; %d redacted" % (
-        len(included), human_bytes(total), len(skipped), sum(1 for f in included if f["redactions"])))
+    print("Total: %d files, %s included; %d skipped; %d redacted; %d not checked for keys" % (
+        len(included), human_bytes(total), len(skipped), sum(1 for f in included if f["redactions"]),
+        sum(1 for f in included if f["unchecked"])))
 
 
 def own_manifest(client):
@@ -674,12 +760,16 @@ def do_files_upload(client, included, skipped, cap, quiet=False):
 
         for f in todo:
             try:
-                data, _, _ = prepare_bytes(Path(f["local"]), cap)
+                data, is_text, _ = prepare_bytes(Path(f["local"]), cap)
             except OSError as e:
                 skipped.append({"path": f["path"], "reason": "unreadable at upload (%s)" % e.__class__.__name__})
                 continue
             if len(data) > cap:
                 skipped.append({"path": f["path"], "reason": "grew over cap before upload"})
+                continue
+            changed = None if is_text else check_binary(data, f["name"])[0]
+            if changed:
+                skipped.append({"path": f["path"], "reason": changed})
                 continue
             sha = sha256_bytes(data)
             try:
@@ -716,6 +806,7 @@ def do_files_upload(client, included, skipped, cap, quiet=False):
             "status": "error" if errors else "ok",
             "skippedCount": len(skipped),
             "skipped": [{"path": s["path"][:1024], "reason": s["reason"][:200]} for s in skipped[:1000]],
+            "unchecked": [{"path": f["path"][:1024], "reason": f["unchecked"][:200]} for f in included if f["unchecked"]][:200],
         }
         if errors:
             body["error"] = scrub("; ".join(errors))[:1000]

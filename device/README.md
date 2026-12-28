@@ -107,13 +107,13 @@ python3 ~/projects/lapis-sync/scripts/backup.py --settings
 
 This sends:
 
-- A settings snapshot: `~/.config/lapis/selection.json`, every `~/.config/lapis-face/*.json`, the output of `lapis hw audio`, and OS, kernel, architecture, hostname, timezone and locale.
+- A settings snapshot: `~/.config/lapis/selection.json`, the output of `lapis hw audio`, and OS, kernel, architecture, hostname, timezone and locale.
 - A system snapshot with local disk measurements, battery and power information when available.
 - Any of `scheduler.json`, `connectors.json`, `browser.json`, `inventory.json` that the agent saved in `snapshots/`. A `settings.json` or `system.json` there is added to that snapshot under `agent`.
 - Connector status from `snapshots/connectors.json`, `lapis gws list` and `gh auth status`. Only the account name, services and status are sent.
 - Scheduled tasks from `snapshots/scheduler.json`, replacing the server's list. If that file is missing, the server list is left alone.
 
-Commands that are not installed are skipped with a note. Keys that look secret (key, token, secret, password, cookie, credential, agent) are dropped from JSON and listed by path in `redactedFields`. The voice key and agent id in `voice.json` are never sent.
+Commands that are not installed are skipped with a note. Keys that look secret (key, token, secret, password, cookie, credential, agent) are dropped from JSON and listed by path in `redactedFields`. The Voice app folder, `~/.config/lapis-face`, is never opened.
 
 To capture tasks and browser tabs, ask the agent to save them first, for example: "Save the output of scheduler_list as JSON to ~/projects/lapis-sync/snapshots/scheduler.json". Each task needs a name, a schedule and an id.
 
@@ -155,10 +155,13 @@ What gets backed up:
 What is skipped:
 
 - Folders: `node_modules`, `.git`, `__pycache__`, `.cache`, `.next`, `.turbo`, `dist`, `build`, `.venv`, `venv` and other caches.
-- Secrets: `.env*`, `.ssh`, `secrets/`, keyrings, anything with `chromium` or `cookies` in the name, `Login Data`, `Local State`, `*.pem`, `*.key`, `id_rsa*`, token and credential files, `.netrc`, `.npmrc`, `voice.json`.
+- Secrets: `.env*`, `.ssh`, `secrets/`, keyrings, anything with `chromium` or `cookies` in the name, `Login Data`, `Local State`, `*.pem`, `*.key`, `id_rsa*`, token and credential files, `auth.json`, `.envrc`, password vaults, lists such as `passwords.txt`, `.aws`, `.kube`, `.docker`, `.netrc`, `.npmrc`, `voice.json`.
+- `lapis-memory`, the Lapis memory folder, even with `--root`.
+- `lapis-face` and `lapis-voice-recovery`, the Voice app folders, even with `--root`.
+- A zip, Office file or other binary that holds a known key format. A binary can't be edited safely, so the whole file stays on the Lapis.
 - Symlinks, and files larger than `--max-file-mb` (default 10). `--max-files N` caps how many files one run uploads.
 
-Text files are redacted before upload. API keys (`sk-...`), Lapis tokens (`lps_...`), GitHub tokens, `Bearer` values, private key blocks and values assigned to names like `api_key`, `secret`, `token` or `password` are replaced with `[REDACTED]`. The hash and the upload both use the redacted text, and the manifest lists each redaction by rule and line. Redaction is pattern based, so read the dry run output for anything it missed.
+Text files are redacted before upload. Known key formats, `Bearer` values, private key blocks, passwords in URLs and values assigned to names like `api_key`, `secret`, `token` or `password` are replaced with `[REDACTED]`. [docs/SECURITY.md](../docs/SECURITY.md#what-the-key-filter-does) has the full list. The hash and the upload both use the redacted text, and the manifest lists each redaction by rule and line. Redaction is pattern based, so read the dry run output for anything it missed. PDFs, `.gz` files and locked zips are saved but marked `not checked`.
 
 ### Run it every day
 
@@ -172,7 +175,7 @@ The device had about 2.2 GB across 30 workspaces, with one at 1.8 GB, and about 
 
 Use this after a reset or on a new Lapis.
 
-1. In the dashboard, add a new device and copy its token. Install the scripts and `.env` as above.
+1. In the dashboard, add a new device and copy its token. Install the scripts and `.env` as above. Then choose **Allow restore** for it on Devices. That lasts one hour, and you can choose it again.
 2. Find the old device's slug in the dashboard. Pass it with `--device <slug>` in every command below.
 3. See what is in the backup:
 
@@ -218,8 +221,8 @@ Restored files get mode 644. The backup does not store file modes, so make scrip
 
 - The token goes only in `~/projects/lapis-sync/.env`, with `chmod 600`. Never put it in a prompt, a chat, a scheduled task message or a git repo.
 - The scripts never print the token. Error text has `Authorization` headers and `lps_...` values replaced with `[REDACTED]`.
-- Any device token can read any device's backup through the restore endpoints. Treat it like a password for the whole backup.
-- Chats get the same redaction as files before upload. The original batches stay in `outbox/sent/` on the Lapis.
+- A device token only uploads. It can read the backup, including other devices', for one hour after you choose **Allow restore** on Devices. A restore command outside that hour gets HTTP 403.
+- Chats get the same redaction as files before upload, plus spoken passwords and long random strings. The original batches stay in `outbox/sent/` on the Lapis.
 - The scripts close `lapis-sync/` to accounts outside the `lapis` group.
 - If a token leaks, revoke the device in the dashboard and add a new one. Revoked tokens get HTTP 401 at once.
 - Keep `.env`, `state.json`, `outbox/`, `exports/` and `restore/` out of git.

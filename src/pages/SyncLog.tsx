@@ -159,6 +159,14 @@ export function SyncLog() {
                                 {r.skipped.map((s) => `${s.reason.padEnd(16)} ${s.path}`).join("\n")}
                               </pre>
                             )}
+                            {r.unchecked && r.unchecked.length > 0 && (
+                              <>
+                                <p style={{ margin: "12px 0 6px" }}>
+                                  Saved without a key check, because the backup can’t look inside them. Delete any that hold a password.
+                                </p>
+                                <pre className="json">{r.unchecked.map((s) => `${s.path}\n  ${s.reason}`).join("\n")}</pre>
+                              </>
+                            )}
                           </td>
                         </tr>
                       )}

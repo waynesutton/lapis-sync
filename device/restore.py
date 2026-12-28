@@ -187,7 +187,7 @@ Secrets were redacted before upload, so nothing here contains keys or tokens.
 Restore them by hand:
 
 1. Settings: open snapshots/settings.json. Compare "selection" with
-   ~/.config/lapis/selection.json and "face" with ~/.config/lapis-face/*.json.
+   ~/.config/lapis/selection.json. Voice settings are not in the backup.
    Copy back only the values you want. Re-enter any redacted values in the
    Lapis app (the redactedFields list shows which ones were removed).
 2. Voice: the ElevenLabs key and agent id are never backed up. Enter them again

@@ -8,7 +8,7 @@ import { InfoTip } from "../components/Tooltip";
 import { useNow } from "../lib/useNow";
 
 const KIND_LABEL: Record<string, string> = {
-  settings: "App and face preferences",
+  settings: "App preferences",
   system: "System",
   scheduler: "Scheduler",
   connectors: "Connector inventory",

@@ -6,7 +6,7 @@ import { vMcpUser } from "@convex-dev/mcp";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { snippet } from "./chats";
 import { ownerAccount } from "./lib/owner";
-import { redactSecrets } from "./lib/redact";
+import { redactChat } from "./lib/redact";
 import { lastOkRun } from "./runs";
 import { storageReading } from "./schema";
 
@@ -63,7 +63,7 @@ export const taskRow = v.object({
 const iso = (ts: number) => new Date(ts).toISOString();
 const isoOrNull = (ts?: number) => (ts === undefined ? null : iso(ts));
 // Chats stored before uploads were filtered can still hold keys, so filter on the way out too.
-const cleanTitle = (title?: string) => (title === undefined ? null : redactSecrets(title));
+const cleanTitle = (title?: string) => (title === undefined ? null : redactChat(title));
 const clamp = (n: number | undefined, fallback: number, max: number) =>
   Math.min(max, Math.max(1, Math.floor(n ?? fallback) || fallback));
 
@@ -75,6 +75,12 @@ const clamp = (n: number | undefined, fallback: number, max: number) =>
 async function requireAgent(ctx: QueryCtx, user: Infer<typeof mcpUser>, scope: "chats:read" | "device:read") {
   if (!user.scopes.includes(scope)) throw new ConvexError("This connection doesn't include " + scope);
   await ownerAccount(ctx, user.userId);
+  const end = await ctx.db
+    .query("agentTokenExpiry")
+    .withIndex("by_connection", (q) => q.eq("connectionId", user.connectionId))
+    .unique();
+  // The scheduled job disconnects it at this moment. This covers a job that runs late.
+  if (end && end.expiresAt <= Date.now()) throw new ConvexError("This token has expired. Create a new one in Settings.");
 }
 
 /** Who a new connection acts for. Null when signed out or off the allowlist. */
@@ -134,7 +140,7 @@ export const searchMessages = internalQuery({
             chatTitle: cleanTitle(chat.title),
             role: h.role,
             sentAt: iso(h.sourceCreatedAt),
-            snippet: snippet(redactSecrets(h.text), term),
+            snippet: snippet(redactChat(h.text), term),
           }
         : [],
     );
@@ -160,7 +166,7 @@ export const readChat = internalQuery({
         role: m.role,
         sentAt: iso(m.sourceCreatedAt),
         // Read past the cut so a key that straddles it is still recognised.
-        text: redactSecrets(m.text.slice(0, MAX_TEXT + 2000)).slice(0, MAX_TEXT),
+        text: redactChat(m.text.slice(0, MAX_TEXT + 2000)).slice(0, MAX_TEXT),
         truncated: m.truncated === true || m.text.length > MAX_TEXT,
       })),
       nextCursor: page.isDone ? null : page.continueCursor,

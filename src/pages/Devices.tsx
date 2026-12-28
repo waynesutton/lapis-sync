@@ -6,7 +6,9 @@ import { Plus } from "lucide-react";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { CodeBlock, ConfirmDialog, Dialog, Empty, ErrorBanner, Note, PageHead, Pill, Skeleton, Time } from "../components/ui";
+import { RestoreSwitch } from "../components/AllowRestore";
 import { InfoTip } from "../components/Tooltip";
+import { formatClock } from "../lib/format";
 import { isLate, syncOption } from "../lib/schedule";
 import { useNow } from "../lib/useNow";
 import { SITE_URL } from "../lib/siteUrl";
@@ -134,6 +136,9 @@ export function Devices() {
                           )}
                           {!d.revokedAt && d.status !== "never" && isLate(d.syncEvery, d.lastSyncAt, now, staleDays) && <Pill tone="warn">LATE</Pill>}
                         </div>
+                        {!d.revokedAt && (d.restoreUntil ?? 0) > now && (
+                          <div className="small" style={{ marginTop: 4 }}>Restores open until {formatClock(d.restoreUntil!)}</div>
+                        )}
                         {d.lastError && !d.revokedAt && <div className="small" style={{ color: "var(--err)", marginTop: 4 }}>{d.lastError}</div>}
                       </td>
                       <td data-label="Syncs">
@@ -152,6 +157,7 @@ export function Devices() {
                       </td>
                       <td>
                         <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                          {!d.revokedAt && <RestoreSwitch device={d} note={false} />}
                           <button className="btn sm" data-tip="Make a new token. The old one stops working." onClick={() => setConfirm({ kind: "rotate", id: d._id, name: d.name })}>
                             {d.revokedAt ? "New token" : "Rotate"}
                           </button>
@@ -178,8 +184,8 @@ export function Devices() {
 
       <div style={{ marginTop: 16 }}>
         <Note>
-          Tokens only authorize the sync API for backups. They can't sign in to this site or touch your Convex project settings. Never
-          paste a token into a chat.
+          A token can upload backups and fetch its own queued work. It can't read saved chats or files unless you choose Allow restore,
+          and that turns itself off after an hour. It can't sign in to this site. Never paste a token into a normal chat.
         </Note>
       </div>
 

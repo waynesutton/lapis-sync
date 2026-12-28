@@ -12,6 +12,8 @@ const SCOPES = [
 
 export function AgentAccess() {
   const connections = useQuery(api.mcp.listConnections);
+  const expiries = useQuery(api.agentTokens.expiries);
+  const endOf = (id: string) => expiries?.find((e) => e.connectionId === id)?.expiresAt;
   const revoke = useMutation(api.mcp.revokeConnection);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
 
@@ -30,7 +32,7 @@ export function AgentAccess() {
       <CodeBlock code={MCP_URL} />
 
       <h3 className="agent-h">Use a token</h3>
-      <p className="muted">For command-line agents that can’t open a browser. A token works until you disconnect it.</p>
+      <p className="muted">For command-line agents that can’t open a browser. A token works until you disconnect it, or until the end date you pick.</p>
       <NewToken />
 
       <h3 className="agent-h">Connected agents</h3>
@@ -47,6 +49,7 @@ export function AgentAccess() {
                 <th>Type</th>
                 <th>Can read</th>
                 <th>Last used</th>
+                <th>Expires</th>
                 <th></th>
               </tr>
             </thead>
@@ -57,6 +60,7 @@ export function AgentAccess() {
                   <td data-label="Type">{c.kind === "apiKey" ? "Token" : "OAuth"}</td>
                   <td data-label="Can read">{SCOPES.filter((s) => c.scopes.includes(s.name)).map((s) => s.label).join(", ")}</td>
                   <td data-label="Last used"><Time ts={c.lastUsedAt} /></td>
+                  <td data-label="Expires">{endOf(c.id) ? new Date(endOf(c.id)!).toLocaleDateString() : <span className="muted">Never</span>}</td>
                   <td>
                     <button className="btn sm" onClick={() => setRemoving(c)} aria-label={`Disconnect ${c.name}`}>
                       Disconnect
@@ -85,9 +89,10 @@ export function AgentAccess() {
 }
 
 function NewToken() {
-  const create = useAction(api.mcp.createApiKey);
+  const create = useAction(api.agentTokens.create);
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState(SCOPES.map((s) => s.name));
+  const [days, setDays] = useState<30 | 90 | 365 | undefined>();
   const [token, setToken] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -114,7 +119,7 @@ function NewToken() {
         setPending(true);
         setError(null);
         try {
-          setToken((await create({ name, scopes })).apiKey);
+          setToken((await create({ name, scopes, days })).apiKey);
           setName("");
         } catch (e) {
           setError(e);
@@ -141,6 +146,21 @@ function NewToken() {
           </label>
         ))}
       </fieldset>
+      <div className="field">
+        <label htmlFor="token-days">Expires</label>
+        <select
+          id="token-days"
+          className="select"
+          value={days ?? ""}
+          onChange={(e) => setDays(e.target.value ? (Number(e.target.value) as 30 | 90 | 365) : undefined)}
+          disabled={pending}
+        >
+          <option value="">Never, until I disconnect it</option>
+          <option value="30">In 30 days</option>
+          <option value="90">In 90 days</option>
+          <option value="365">In 1 year</option>
+        </select>
+      </div>
       {error != null && <ErrorBanner error={error} />}
       <div>
         <button className="btn primary" type="submit" disabled={pending || !name.trim() || scopes.length === 0}>

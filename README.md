@@ -112,7 +112,7 @@ Your Convex deployment is on the public internet. These are what keep it yours.
 - `ALLOWED_EMAILS` is required. A deploy fails without it, and an empty list lets nobody in. Protected dashboard functions check the signed-in email against it on every request, so removing an address cuts access right away.
 - Close password sign-up after you create your account: `npx convex env remove ALLOW_PASSWORD_SIGNUP`.
 - Keep Google in Testing with only your accounts as test users, or keep the consent screen limited to your organization. The allowlist still blocks anyone else who gets through.
-- Device tokens are shown once and stored as a hash. Any token can read the whole backup through the restore routes, so treat each one like a password. Revoke a lost device on the Devices page.
+- Device tokens are shown once and stored as a hash. A token only uploads until you choose **Allow restore** on Devices, which lets it read the backup for one hour. Revoke a lost device there too.
 - Never commit secrets. `.env`, `.env.local` and every other `.env.*` file except the examples are gitignored. Don't paste deploy keys, Google secrets, Resend keys or device tokens into issues, docs or commits.
 - Keep your Convex team to people you trust. Anyone on the team can read the data in the dashboard, whatever the allowlist says.
 - Use separate Google credentials and device tokens for dev and production.
@@ -181,7 +181,7 @@ The Convex free plan includes about 0.5 GB of database storage and 1 GB of file 
 
 - Full export of everything in the deployment: `npx convex export --path lapis-sync-backup.zip`
 - Download a project folder, or every folder, as a zip from Files. **Restore to Lapis** on a folder copies a message that puts its missing files back.
-- Restore onto a Lapis: see the checklist in Settings in the UI and in [device/README.md](device/README.md). Lapis Heap is read-only, so chats come back as `chats-export.md` and `.json` files plus this UI, not as a re-import.
+- Restore onto a Lapis: choose **Allow restore** on Devices, then see the checklist in Settings in the UI and in [device/README.md](device/README.md). Lapis Heap is read-only, so chats come back as `chats-export.md` and `.json` files plus this UI, not as a re-import.
 - Delete one file or chat from the dashboard. Your Lapis keeps its own copy, and new backups leave it out until you allow it again in Settings.
 - Delete everything: delete the project in the Convex dashboard.
 

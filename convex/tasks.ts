@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { loadSyncNotify } from "./alerts";
 import { requireOwner } from "./lib/owner";
+import { holdsSecret, MASK } from "./lib/redact";
 
 const opValidator = v.union(v.literal("create"), v.literal("update"), v.literal("pause"), v.literal("resume"), v.literal("delete"));
 
@@ -64,6 +65,13 @@ export const queue = mutation({
     const schedule = clip(args.schedule, MAX_SCHEDULE, "Schedule");
     const message = clip(args.message, MAX_MESSAGE, "Message");
     const tz = clip(args.tz, 80, "Time zone");
+    const typed = `${name ?? ""}\n${message ?? ""}`;
+    if (typed.includes(MASK)) {
+      throw new ConvexError(`This message has a hidden key in it. Saving it would replace the real one on your Lapis with ${MASK}. Change it in the Lapis app.`);
+    }
+    if (holdsSecret(typed)) {
+      throw new ConvexError("This looks like it holds a key or password, and Lapis Sync doesn't store those. Take it out, or set the task up in the Lapis app.");
+    }
 
     if (args.op === "create") {
       if (!name || !schedule || !message) throw new ConvexError("A new task needs a name, a schedule and a message");

@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as admin from "../admin.js";
+import type * as agentTokens from "../agentTokens.js";
 import type * as alerts from "../alerts.js";
 import type * as auth from "../auth.js";
 import type * as chats from "../chats.js";
@@ -45,6 +46,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   admin: typeof admin;
+  agentTokens: typeof agentTokens;
   alerts: typeof alerts;
   auth: typeof auth;
   chats: typeof chats;

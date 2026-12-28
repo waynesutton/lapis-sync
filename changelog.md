@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Security
+
+- The key filter now knows Stripe, Resend, Slack, Discord, Google, Notion, ElevenLabs, GitLab, npm, Convex and other key formats, JSON web tokens, passwords in URLs and env file lines. Chats also hide spoken passwords and long random strings.
+- Device tokens only upload. **Allow restore** on Devices, Files or Settings lets one read the backup for an hour.
+- The server filters settings, scheduled tasks and prompt answers too, and refuses a prompt or task change that holds a key.
+- Backups skip password lists, vaults, `auth.json`, `.envrc` and the Lapis memory folder. They look inside zips and leave out any that hold a key. The Sync log lists files that couldn't be checked.
+- Backups no longer open `~/.config/lapis-face`, where the Voice app keeps its keys, so face and voice settings are not in the settings snapshot.
+- AI agent tokens can have an end date. The default is still none.
+- `admin:refilter` applies today's filter to data saved earlier.
+
 ### Added
 
 - Web app design guide in the docs and UI gallery, with a `lapis-webapps` agent skill, a design file and a Python starter app for web apps that run on a Lapis.

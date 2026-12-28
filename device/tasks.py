@@ -21,7 +21,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lapis_common import ApiError, Client, content_id, scrub, sync_home, write_json  # noqa: E402
+from lapis_common import ApiError, Client, content_id, redact_text, scrub, sync_home, write_json  # noqa: E402
 from backup import PROVIDERS, load_agent_connectors, load_tasks, read_json_file  # noqa: E402
 
 
@@ -112,7 +112,7 @@ def send_replies(client):
         for f in chunk:
             text = f.read_text(encoding="utf-8", errors="replace").strip()
             failed = text.upper().startswith("FAILED:")
-            results.append({"id": f.stem, "ok": not failed, "reply": text[:60000] or "(empty reply)"})
+            results.append({"id": f.stem, "ok": not failed, "reply": redact_text(text, chat=True)[:60000] or "(empty reply)"})
         try:
             out = client.post("/sync/prompts/results", {"results": results})
             print("prompt replies: %d stored, %d ignored" % (out["stored"], out["ignored"]))

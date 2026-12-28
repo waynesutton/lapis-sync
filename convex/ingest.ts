@@ -540,9 +540,10 @@ export const finishRun = internalMutation({
     error: v.optional(v.string()),
     skippedCount: v.optional(v.number()),
     skipped: v.optional(v.array(v.object({ path: v.string(), reason: v.string() }))),
+    unchecked: v.optional(v.array(v.object({ path: v.string(), reason: v.string() }))),
   },
   returns: v.null(),
-  handler: async (ctx, { deviceId, runId, status, error, skippedCount, skipped }) => {
+  handler: async (ctx, { deviceId, runId, status, error, skippedCount, skipped, unchecked }) => {
     const run = await ctx.db.get(runId);
     if (!run || run.deviceId !== deviceId) return null;
     const now = Date.now();
@@ -552,6 +553,7 @@ export const finishRun = internalMutation({
       finishedAt: now,
       skippedCount: skippedCount ?? skipped?.length,
       skipped: skipped?.slice(0, MAX_SKIPPED_STORED),
+      unchecked: unchecked?.length ? unchecked.slice(0, 200) : undefined,
     });
     if (status === "ok") {
       await markBackupOk(ctx, deviceId, run.kind, now);

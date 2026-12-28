@@ -6,6 +6,8 @@
 
 ## Completed
 
+- [x] 2026-12-28 05:42 UTC Stronger key filter, upload-only device tokens with a one-hour restore switch, server-side filtering, optional end dates for agent tokens, and corrected security docs. Backups also stay out of the Voice app folder. All 50 tests, 75 device API checks and 29 MCP checks passed on an isolated backend.
+
 - [x] 2026-12-22 18:53 UTC Renamed the app from Lapis Cloud to Lapis Sync and moved repo links to waynesutton/lapis-sync. Not deployed.
 
 - [x] 2026-12-22 18:43 UTC Delete buttons for single saved files and chats, with a list in Settings to allow them again. Not deployed. All 38 tests, 63 device API checks and the MCP checks passed on an isolated backend.

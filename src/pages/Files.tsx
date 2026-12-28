@@ -10,6 +10,7 @@ import { InfoTip } from "../components/Tooltip";
 import { ConfirmDialog, CopyButton, Dialog, Empty, ErrorBanner, LapisMessage, PageHead, Skeleton, StatusPill, Time } from "../components/ui";
 import { NO_FOLDER, fetchFile, fileInfo, fileSlug, folderName, innerDir, saveBlob, zipFiles } from "../lib/files";
 import { formatBytes, formatNumber } from "../lib/format";
+import { AllowRestore } from "../components/AllowRestore";
 import { restoreFolderMessage } from "../lib/lapisChat";
 import { useDebounced, useNow } from "../lib/useNow";
 
@@ -667,6 +668,8 @@ function RestoreDialog({ folder, slug, onClose }: { folder: Folder; slug: string
         </p>
         {message ? (
           <>
+            <p>First, let your Lapis read the backup. This turns itself off after an hour.</p>
+            <AllowRestore />
             <LapisMessage message={message} />
             <p>The Lapis replies with what it restored and what it kept.</p>
           </>

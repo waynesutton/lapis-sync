@@ -33,6 +33,10 @@ export function formatDateTime(ts: number | undefined | null): string {
   return new Date(ts).toLocaleString();
 }
 
+export function formatClock(ts: number): string {
+  return new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
 export function formatDuration(ms: number | undefined | null): string {
   if (ms == null) return "n/a";
   if (ms < 1000) return `${ms} ms`;

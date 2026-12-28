@@ -9,6 +9,7 @@ import { lastOkRun } from "./runs";
 
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX = 120;
+const RESTORE_WINDOW_MS = 60 * 60 * 1000;
 
 const publicDevice = v.object({
   _id: v.id("devices"),
@@ -29,6 +30,7 @@ const publicDevice = v.object({
   filesOff: v.optional(v.boolean()),
   filesEvery: v.optional(filesEveryValidator),
   filesCheckedAt: v.optional(v.number()),
+  restoreUntil: v.optional(v.number()),
 });
 
 // Never send the token hash to the browser.
@@ -52,6 +54,7 @@ function toPublic(d: Doc<"devices">) {
     filesOff: d.filesOff,
     filesEvery: d.filesEvery,
     filesCheckedAt: d.filesCheckedAt,
+    restoreUntil: d.restoreUntil,
   };
 }
 
@@ -116,8 +119,26 @@ export const rotateToken = mutation({
     const device = await ctx.db.get(deviceId);
     if (!device) throw new ConvexError("Device not found");
     const { token, tokenHash, tokenPrefix } = await newToken();
-    await ctx.db.patch(deviceId, { tokenHash, tokenPrefix, revokedAt: undefined });
+    // A leaked token is one reason to rotate, so an open restore ends with the old token.
+    await ctx.db.patch(deviceId, { tokenHash, tokenPrefix, revokedAt: undefined, restoreUntil: undefined });
     return { token };
+  },
+});
+
+/**
+ * Lets this device read the backup for one hour, or stops it early. A device
+ * token can only upload the rest of the time, so a stolen one can't read chats
+ * or files. It covers every device's backup, so a new Lapis can restore an old one.
+ */
+export const allowRestore = mutation({
+  args: { deviceId: v.id("devices"), on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { deviceId, on }) => {
+    await requireOwner(ctx);
+    const device = await ctx.db.get(deviceId);
+    if (!device || device.revokedAt) throw new ConvexError("Device unavailable");
+    await ctx.db.patch(deviceId, { restoreUntil: on ? Date.now() + RESTORE_WINDOW_MS : undefined });
+    return null;
   },
 });
 
@@ -167,7 +188,7 @@ export const revoke = mutation({
     await requireOwner(ctx);
     const device = await ctx.db.get(deviceId);
     if (!device) throw new ConvexError("Device not found");
-    await ctx.db.patch(deviceId, { revokedAt: Date.now() });
+    await ctx.db.patch(deviceId, { revokedAt: Date.now(), restoreUntil: undefined });
     return null;
   },
 });
@@ -251,7 +272,7 @@ export const authenticate = internalMutation({
     checkIn: v.optional(v.object({ reading: storageReading, request: v.union(v.number(), v.null()) })),
   },
   returns: v.union(
-    v.object({ ok: v.literal(true), deviceId: v.id("devices"), slug: v.string() }),
+    v.object({ ok: v.literal(true), deviceId: v.id("devices"), slug: v.string(), canRestore: v.boolean() }),
     v.object({ ok: v.literal(false), status: v.number(), error: v.string() }),
   ),
   handler: async (ctx, { tokenHash, checkIn }) => {
@@ -278,6 +299,6 @@ export const authenticate = internalMutation({
       rateWindowStart: inWindow ? device.rateWindowStart : now,
       rateCount: count,
     });
-    return { ok: true as const, deviceId: device._id, slug: device.slug };
+    return { ok: true as const, deviceId: device._id, slug: device.slug, canRestore: (device.restoreUntil ?? 0) > now };
   },
 });

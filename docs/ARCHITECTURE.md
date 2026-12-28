@@ -34,12 +34,12 @@ How data moves from a Lapis One into Convex and back.
 | POST | `/api/sync/files/upload-url` | `{size}` returns a one-time Convex storage upload URL |
 | POST | `/api/sync/files/commit` | `{batchId, runId?, files: [{path, name, mime, size, sha256, storageId, kind, workspace, capturedAt}]}` |
 | GET | `/api/sync/files/deleted` | `?cursor=` paths the owner deleted from the backup |
-| GET | `/api/sync/restore/files` | `?device=<slug>&cursor=&limit=` paged manifest |
-| GET | `/api/sync/restore/file` | `?id=<fileId>` raw bytes |
-| GET | `/api/sync/restore/snapshots` | `?device=<slug>` latest snapshot per kind and tasks |
-| GET | `/api/sync/restore/chats` | `?kind=sessions|messages&device=<slug>&cursor=` paged export |
+| GET | `/api/sync/restore/files` | `?device=<slug>&cursor=&limit=` paged manifest. Another device's needs an open restore |
+| GET | `/api/sync/restore/file` | `?id=<fileId>` raw bytes. Needs an open restore |
+| GET | `/api/sync/restore/snapshots` | `?device=<slug>` latest snapshot per kind and tasks. Needs an open restore |
+| GET | `/api/sync/restore/chats` | `?kind=sessions|messages&device=<slug>&cursor=` paged export. Needs an open restore |
 
-All `/api/sync/*` routes need `Authorization: Bearer <device token>`. Errors are JSON `{ok: false, error}` with 401, 413, 422, 429 or 500.
+All `/api/sync/*` routes need `Authorization: Bearer <device token>`. Errors are JSON `{ok: false, error}` with 401, 403, 413, 422, 429 or 500.
 
 ## Idempotency
 

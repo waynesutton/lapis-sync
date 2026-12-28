@@ -8,7 +8,7 @@ New device? Follow [Pamir’s pairing guide](https://docs.pamir.ai/getting-start
 
 ## Save the device token
 
-Open [Devices & tokens](/devices) on your deployment and add the device. Save both configuration lines when they appear. The token appears once and can read every backup on that deployment. Keep it in a password manager.
+Open [Devices & tokens](/devices) on your deployment and add the device. Save both configuration lines when they appear. The token appears once. It can upload backups, and it can’t read them back unless you choose Allow restore. Keep it in a password manager.
 
 ## Run the first backup
 

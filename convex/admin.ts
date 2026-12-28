@@ -2,10 +2,14 @@
 // the browser or a device token.
 //   npx convex run admin:purgeDevice '{"slug":"old-lapis"}'
 //   npx convex run admin:deleteAccount '{"email":"someone@example.com"}'
+//   npx convex run admin:refilter '{"apply":false}'   count saved text the key filter would change
+//   npx convex run admin:refilter '{"apply":true}'    hide it
 import { ConvexError, v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalAction, internalMutation } from "./_generated/server";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { sha256Hex } from "./lib/crypto";
+import { redactChat, redactJson } from "./lib/redact";
 
 const BATCH = 200;
 
@@ -116,5 +120,82 @@ export const purgeOrphanTaskCommands = internalMutation({
       }
     }
     return deleted;
+  },
+});
+
+const FILTERED = ["sessions", "messages", "deviceSnapshots", "scheduledTasks", "taskCommands", "devicePrompts"] as const;
+const filteredTable = v.union(
+  v.literal("sessions"),
+  v.literal("messages"),
+  v.literal("deviceSnapshots"),
+  v.literal("scheduledTasks"),
+  v.literal("taskCommands"),
+  v.literal("devicePrompts"),
+);
+
+/**
+ * Runs today's key filter over everything already saved, for data stored
+ * before a rule existed. Prints counts per table, never the text. Files aren't
+ * covered: the next nightly backup sends a filtered copy of any that change.
+ */
+export const refilter = internalAction({
+  args: { apply: v.boolean() },
+  returns: v.record(v.string(), v.object({ checked: v.number(), changed: v.number() })),
+  handler: async (ctx, { apply }) => {
+    const out: Record<string, { checked: number; changed: number }> = {};
+    for (const table of FILTERED) {
+      const total = (out[table] = { checked: 0, changed: 0 });
+      let cursor: string | null = null;
+      do {
+        const page: { checked: number; changed: number; next: string | null } = await ctx.runMutation(
+          internal.admin.refilterPage,
+          { table, cursor, apply },
+        );
+        total.checked += page.checked;
+        total.changed += page.changed;
+        cursor = page.next;
+      } while (cursor);
+    }
+    return out;
+  },
+});
+
+export const refilterPage = internalMutation({
+  args: { table: filteredTable, cursor: v.union(v.string(), v.null()), apply: v.boolean() },
+  returns: v.object({ checked: v.number(), changed: v.number(), next: v.union(v.string(), v.null()) }),
+  handler: async (ctx, { table, cursor, apply }) => {
+    // A function gets about a second of compute, and one message can be 900 KB.
+    const page = await ctx.db.query(table).paginate({ cursor, numItems: 100, maximumBytesRead: 1_000_000 });
+    let changed = 0;
+    for (const row of page.page) {
+      const patch: Record<string, unknown> = {};
+      const clean = (field: string, value?: string) => {
+        if (value === undefined) return;
+        const text = redactChat(value);
+        if (text !== value) patch[field] = text;
+      };
+      if ("data" in row) {
+        const fields = [...row.redactedFields];
+        const data = redactJson(row.data, fields);
+        if (fields.length > row.redactedFields.length) {
+          Object.assign(patch, { data, redactedFields: [...new Set(fields)].slice(0, 500), sha256: await sha256Hex(JSON.stringify(data)) });
+        }
+      } else if ("contentHash" in row) {
+        clean("text", row.text);
+        if (patch.text) patch.contentHash = await sha256Hex(`${row.role}\n${patch.text as string}`);
+      } else if ("sourceUpdatedAt" in row) {
+        clean("title", row.title);
+      } else if ("text" in row) {
+        clean("text", row.text);
+        clean("reply", row.reply);
+      } else {
+        clean("name", row.name);
+        clean("message", row.message);
+      }
+      if (Object.keys(patch).length === 0) continue;
+      changed++;
+      if (apply) await ctx.db.patch(row._id, patch);
+    }
+    return { checked: page.page.length, changed, next: page.isDone ? null : page.continueCursor };
   },
 });

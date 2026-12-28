@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { AgentAccess } from "../components/AgentAccess";
+import { AllowRestore } from "../components/AllowRestore";
 import { AlertSettings } from "../components/AlertSettings";
 import { DeletedItems } from "../components/DeletedItems";
 import { DeviceSettings } from "../components/DeviceSettings";
@@ -132,6 +133,12 @@ export function Settings() {
           </div>
           <ol className="stack" style={{ gap: 8, paddingLeft: 20, margin: 0 }}>
             <li>On the new or reset Lapis, add it as a new device on Devices and save its token to ~/projects/lapis-sync/.env.</li>
+            <li>
+              <div className="stack" style={{ gap: 8 }}>
+                <span>Let that Lapis read the backup. Restores stay off the rest of the time, and this turns itself off after an hour.</span>
+                <AllowRestore />
+              </div>
+            </li>
             <li>
               Copy the <code>device/</code> scripts to <code>~/projects/lapis-sync/scripts/</code>.
             </li>

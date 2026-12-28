@@ -27,7 +27,7 @@ Access tokens last an hour and refresh on their own.
 
 Use this for a command-line agent that can't open a browser.
 
-1. In Settings, name the token and choose what it can read.
+1. In Settings, name the token, choose what it can read and, if you like, when it expires.
 2. Copy it. It's shown once, and only its hash is stored.
 3. Send it as a bearer token:
 
@@ -36,7 +36,7 @@ claude mcp add --transport http lapis-sync https://<deployment>.convex.site/mcp 
   --header "Authorization: Bearer <token>"
 ```
 
-A token works until you disconnect it, so prefer OAuth when your agent supports it.
+A token works until you disconnect it, or until the end date you picked: 30 days, 90 days or 1 year. The default is no end date. Prefer OAuth when your agent supports it.
 
 ## What agents can read
 

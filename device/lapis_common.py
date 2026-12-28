@@ -57,15 +57,50 @@ def load_env():
 # Redaction of secrets in text (log lines, error bodies, file contents).
 # --------------------------------------------------------------------------
 
+# These match the end of a name, so "token" also covers access_token and refreshToken.
 _SECRET_WORDS = (
-    r"api[_-]?keys?|apikeys?|secret[_-]?keys?|secrets?|client[_-]?secrets?|"
-    r"access[_-]?tokens?|refresh[_-]?tokens?|auth[_-]?tokens?|id[_-]?tokens?|tokens?|"
-    r"passwords?|passwd|private[_-]?keys?|access[_-]?keys?"
+    r"tokens?|secrets?|pass(?:words?|wd|phrases?|codes?)|"
+    r"(?:api|secret|private|access|deploy|signing|encryption|master|license|role)[_-]?keys?"
 )
 
-# convex/lib/redact.ts mirrors these rules. Change both, then run scripts/redact.test.mjs.
+# convex/lib/redact.ts mirrors every rule here. Change both, then run scripts/redact.test.mjs.
 # Never put an open-ended prefix such as [A-Za-z0-9_.-]* before the secret words: on
 # minified or base64 text it retries from every character and one file takes minutes.
+
+# Keys with a shape of their own: (name, literal text every match contains, pattern).
+# The literals let a big binary file skip rules that can't match.
+KEY_FORMATS = [
+    ("sk-key", ("sk-",), r"\bsk-[A-Za-z0-9_-]{16,}"),
+    ("lapis-token", ("lps_",), r"\blps_[A-Za-z0-9_-]{8,}"),
+    ("github-token", ("gh", ), r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    ("aws-access-key", ("AKIA", "ASIA"), r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    ("stripe-key", ("_live_", "_test_", "whsec_"), r"\b(?:[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{20,})"),
+    ("elevenlabs-key", ("sk_",), r"\bsk_[a-f0-9]{40,}"),
+    ("resend-key", ("re_",), r"\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{20,}"),
+    ("slack-token", ("xox", "xapp-"), r"\b(?:xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{20,})"),
+    ("webhook-url", ("hooks.slack.com/", "/api/webhooks/"),
+     r"\b(?:hooks\.slack\.com/[a-z]+/[A-Za-z0-9_/-]{20,}|discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,})"),
+    ("google-key", ("AIza", "GOCSPX-", "ya29.", "1//0"),
+     r"\b(?:AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9_-]{20,}|1//0[A-Za-z0-9_-]{30,})"),
+    ("notion-key", ("ntn_", "secret_"), r"\b(?:ntn_[A-Za-z0-9]{30,}|secret_[A-Za-z0-9]{40,})"),
+    ("provider-key", ("glpat-", "npm_", "hf_", "pypi-", "dop_v1_", "SG.", "gsk_", "xai-", "pplx-", "r8_", "fc-",
+                      "tvly-", "lin_api_", "figd_", "shpat_"),
+     r"\b(?:glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{40,}|"
+     r"dop_v1_[a-f0-9]{40,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{30,}|gsk_[A-Za-z0-9]{40,}|xai-[A-Za-z0-9]{40,}|"
+     r"pplx-[A-Za-z0-9]{40,}|r8_[A-Za-z0-9]{30,}|fc-[a-f0-9]{32}|tvly-[A-Za-z0-9-]{20,}|lin_api_[A-Za-z0-9]{30,}|"
+     r"figd_[A-Za-z0-9_-]{30,}|shpat_[a-f0-9]{32})"),
+    ("telegram-token", (":AA",), r"\b[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}"),
+    ("convex-deploy-key", ("|",), r"\b(?:prod|dev|preview|project):[a-z0-9-]+(?::[a-z0-9-]+)?\|[A-Za-z0-9+/=_-]{20,}"),
+    ("mcp-token", ("mcp_",), r"\bmcp_(?:at|rt|sk|ac|dc)_[A-Za-z0-9_-]{16,}"),
+    ("jwt", ("eyJ",), r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+]
+
+
+def _assignment(m):
+    """Keep what comes before the value and its quotes, hide the value."""
+    return m.group("pre") + m.group("q") + "[REDACTED]" + m.group("q")
+
+
 REDACTION_RULES = [
     (
         "private-key-block",
@@ -74,51 +109,107 @@ REDACTION_RULES = [
         ),
         lambda m: "[REDACTED]",
     ),
-    ("sk-key", re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"), lambda m: "[REDACTED]"),
-    ("lapis-token", re.compile(r"\blps_[A-Za-z0-9_-]{8,}"), lambda m: "[REDACTED]"),
     ("bearer", re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}"), lambda m: m.group(1) + " [REDACTED]"),
     (
-        "github-token",
-        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
-        lambda m: "[REDACTED]",
+        "basic-auth",
+        re.compile(r"(?i)\b(Authorization[\"']?\s*[:=]\s*[\"']?Basic)\s+[A-Za-z0-9+/=]{8,}"),
+        lambda m: m.group(1) + " [REDACTED]",
     ),
-    ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), lambda m: "[REDACTED]"),
+] + [(name, re.compile(rx), lambda m: "[REDACTED]") for name, _, rx in KEY_FORMATS] + [
+    # The password in postgres://user:password@host. Template values such as {password} stay.
+    (
+        "url-password",
+        re.compile(
+            r"(?i)(?P<pre>://[^\s/:@\"'`]{0,100}:)(?P<q>)"
+            r"(?P<val>(?!(?:password|passwd|pass|pwd|secret)@)[^\s/@\"'`{}<>$*%]{3,200})(?=@)"
+        ),
+        _assignment,
+    ),
     # Quoted value after a secret-looking key: apiKey: "abc", "token": "abc", password='abc'
     (
         "secret-assignment",
         re.compile(
-            r"(?i)(?P<key>(?:" + _SECRET_WORDS + r")[\"']?)"
-            r"(?P<sep>\s*(?::|=|:=|=>)\s*)(?P<q>[\"'`])(?P<val>[^\"'`\n]{4,})(?P=q)"
+            r"(?i)(?P<pre>(?:" + _SECRET_WORDS + r")[\"']?\s*(?::|=|:=|=>)\s*)"
+            r"(?P<q>[\"'`])(?P<val>[^\"'`\n]{4,})(?P=q)"
         ),
-        lambda m: m.group("key") + m.group("sep") + m.group("q") + "[REDACTED]" + m.group("q"),
+        _assignment,
     ),
     # Inline key=value with no spaces, as in URLs and prose: ?access_token=abc123, token=abcd1234
     (
         "secret-assignment",
-        re.compile(
-            r"(?i)(?P<pre>(?:" + _SECRET_WORDS + r"))"
-            r"(?P<sep>=)(?P<val>(?=[^\s&\"'`]*\d)[^\s&\"'`#,;]{6,})"
-        ),
-        lambda m: m.group("pre") + m.group("sep") + "[REDACTED]",
+        re.compile(r"(?i)(?P<pre>(?:" + _SECRET_WORDS + r")=)(?P<q>)(?P<val>(?=[^\s&\"'`]*\d)[^\s&\"'`#,;]{6,})"),
+        _assignment,
     ),
     # Unquoted env/yaml/ini style at line start: TOKEN=abc123..., password: hunter22
     # Needs 8+ chars and a digit so type annotations like "token: string" survive.
     (
         "secret-assignment",
         re.compile(
-            r"(?im)^(?P<pre>[ \t]*(?:export[ \t]+)?[A-Za-z0-9_.-]*(?:" + _SECRET_WORDS + r"))"
-            r"(?P<sep>\s*[:=]\s*)(?P<val>(?=[^\s\"'`]*\d)[^\s\"'`#,;]{8,})"
+            r"(?im)^(?P<pre>[ \t]*(?:export[ \t]+)?[A-Za-z0-9_.-]*(?:" + _SECRET_WORDS + r")\s*[:=]\s*)"
+            r"(?P<q>)(?P<val>(?=[^\s\"'`]*\d)[^\s\"'`#,;]{8,})"
         ),
-        lambda m: m.group("pre") + m.group("sep") + "[REDACTED]",
+        _assignment,
+    ),
+    # ALL_CAPS=value lines from an env file. The name says enough, so no digit is needed.
+    # Paths, $VARIABLES, calls, PUBLIC names and placeholders such as your-key-here are left alone.
+    (
+        "env-secret",
+        re.compile(
+            r"(?m)^(?P<pre>[ \t]*(?:export[ \t]+)?(?![A-Z0-9_]*PUBLIC)[A-Z][A-Z0-9_]*"
+            r"(?:_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PASSPHRASE|_PASS|_PWD|_PSK|_PIN|_AUTH|COOKIE|CREDENTIALS?|"
+            r"WEBHOOK|WEBHOOK_URL|_DSN)=)(?P<q>[\"']?)"
+            r"(?P<val>(?!\S*(?:\.\.\.|[Yy]our|YOUR|paste|example|changeme|xxx))[^\s\"'`#,;$(<\[{/~.][^\s\"'`#;(]{5,})(?P=q)"
+        ),
+        _assignment,
     ),
 ]
 
+# Chats, titles, prompts and task messages only. A wrong guess there costs one word of a
+# transcript. In a file it would break the restored copy.
+CHAT_RULES = [
+    # "the wifi password is hunter22", "PIN: 4821", "change the passcode to 99120"
+    (
+        "spoken-password",
+        re.compile(
+            r"(?i)(?P<pre>\b(?:passwords?|passwd|passcodes?|passphrases?|pin(?:[ -](?:code|number))?)"
+            r"(?:\s+(?:is|was|to)\s*:?|\s*[:=])\s*)(?P<q>[\"'`]?)(?P<val>(?=[^\s\"'`]*[0-9])[^\s\"'`,;]{4,})(?P=q)"
+        ),
+        _assignment,
+    ),
+    (
+        "spoken-key",
+        re.compile(
+            r"(?i)(?P<pre>\b(?:api[ _-]?keys?|access[ _-]?keys?|secret(?:[ _-]?key)?|tokens?)"
+            r"(?:\s+(?:is|was|to)\s*:?|\s*[:=])\s*)(?P<q>[\"'`]?)(?P<val>(?=[^\s\"'`]*[0-9])[^\s\"'`,;]{8,})(?P=q)"
+        ),
+        _assignment,
+    ),
+    # A long random string with no label. Needs capitals, small letters and digits, so commit
+    # hashes, UUIDs and Convex IDs survive. Links and paths survive too.
+    (
+        "random-string",
+        re.compile(
+            r"(?<![A-Za-z0-9_/+=.:@#%&?-])(?=(?:[A-Za-z_-]*[0-9]){3})(?=(?:[a-z0-9_-]*[A-Z]){3})"
+            r"(?=(?:[A-Z0-9_-]*[a-z]){3})(?=[A-Za-z0-9_-]*[A-Za-z0-9]{16})[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_/+=.-])"
+        ),
+        lambda m: "[REDACTED]",
+    ),
+]
+
+_HINTS = {name: hints for name, hints, _ in KEY_FORMATS}
 _REDACTED_VALUE = re.compile(r"^\[REDACTED\]$")
 
 
-def redact_text(text, record=None):
-    """Replace secrets with [REDACTED]. If record is a list, append {rule, line} per hit."""
-    for name, rx, repl in REDACTION_RULES:
+def redact_text(text, record=None, chat=False):
+    """Replace secrets with [REDACTED]. If record is a list, append {rule, line} per hit.
+
+    chat=True adds the looser CHAT_RULES. Never use it on file contents.
+    """
+    for name, rx, repl in REDACTION_RULES + (CHAT_RULES if chat else []):
+        # A plain search for the fixed part is far quicker than the pattern on a big file.
+        if name in _HINTS and not any(h in text for h in _HINTS[name]):
+            continue
+
         def sub(m, name=name, repl=repl):
             val = m.groupdict().get("val")
             if val is not None and (_REDACTED_VALUE.match(val) or val.startswith("$") or "process.env" in val):
@@ -129,6 +220,21 @@ def redact_text(text, record=None):
 
         text = rx.sub(sub, text)
     return text
+
+
+# A program can carry the "BEGIN PRIVATE KEY" words. A key has a body after them.
+_BINARY_RULES = [("private-key-block", (b"PRIVATE KEY-----",),
+                  re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]{100,}"))] + [
+    (name, tuple(h.encode() for h in hints), re.compile(rx.encode())) for name, hints, rx in KEY_FORMATS
+]
+
+
+def find_key(raw):
+    """Name of the first key format found in raw bytes, or None. For files that can't be edited safely."""
+    for name, hints, rx in _BINARY_RULES:
+        if any(h in raw for h in hints) and rx.search(raw):
+            return name
+    return None
 
 
 def scrub(text):

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireOwner } from "./lib/owner";
+import { holdsSecret } from "./lib/redact";
 
 const MAX_TEXT = 10_000;
 const MAX_PENDING = 20;
@@ -29,6 +30,10 @@ export const send = mutation({
     const clean = text.trim();
     if (!clean) throw new ConvexError("Type something to send");
     if (clean.length > MAX_TEXT) throw new ConvexError(`Prompt is over ${MAX_TEXT} characters`);
+    // Saying so beats hiding it: the Lapis would get "[REDACTED]" and do the wrong thing.
+    if (holdsSecret(clean)) {
+      throw new ConvexError("This looks like it holds a key or password, and Lapis Sync doesn't store those. Take it out, or send it in the Lapis app.");
+    }
     const pending = await ctx.db
       .query("devicePrompts")
       .withIndex("by_device_status", (q) => q.eq("deviceId", deviceId).eq("status", "pending"))

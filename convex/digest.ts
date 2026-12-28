@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import { redactChat } from "./lib/redact";
 import { requireOwner } from "./lib/owner";
 
 // A week with more chats than this shows the newest ones and says so.
@@ -141,6 +142,7 @@ export const request = mutation({
     }
     if (left > 0) text += `\n- and ${left} more chats that didn't fit here.`;
 
-    return await ctx.db.insert("devicePrompts", { deviceId, text, status: "pending", createdAt: now, weekKey });
+    // Built from saved chats, and older ones may predate a filter rule.
+    return await ctx.db.insert("devicePrompts", { deviceId, text: redactChat(text), status: "pending", createdAt: now, weekKey });
   },
 });

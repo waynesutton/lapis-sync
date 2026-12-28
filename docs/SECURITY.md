@@ -23,6 +23,7 @@ What protects your backup, and what you still have to do yourself.
 ## Secrets and the repo
 
 - Backend secrets live only on the Convex deployment, set with `npx convex env set`. That covers Google credentials, `RESEND_API_KEY` and the allowlist.
+- The optional alert webhook URL is the exception. It's saved in the database as you typed it, and anyone holding a Slack or Discord webhook URL can post to that channel.
 - `.gitignore` covers `.env`, `.env.local` and every `.env.*` file except the two examples. Never force-add them.
 - `VITE_` variables are compiled into the public site. Never put a secret in one.
 - Deploy keys (`CONVEX_DEPLOY_KEY`) give full write access. Keep them in your CI secret store, never in the repo.
@@ -33,14 +34,52 @@ What protects your backup, and what you still have to do yourself.
 - `lps_` plus 32 random bytes, base64url. Shown once in the UI. Only the SHA-256 hash and a 12-character prefix are stored.
 - One token per device. Rotate or revoke from Devices. Revoked tokens get 401 on the next request.
 - A token can only call `/api/sync/*`. It can't sign in to the UI or reach Convex admin APIs.
-- A token can read any device's backup through the restore routes. That's on purpose, so a new Lapis can restore an old one. Treat every token like the backup itself.
-- On the device: `~/projects/lapis-sync/.env` with `chmod 600`. Scripts never print the token and redact `Authorization` headers and `lps_` strings from errors.
+- Day to day, a token uploads. It can also fetch its own queued prompts and task changes, its counts, and the names and hashes of its own files, which the nightly backup compares. It can't read saved chats, file contents or settings.
+- To restore, choose **Allow restore** for that device on Devices. For one hour its token can read every device's backup, so a new Lapis can restore an old one. **Stop restore**, rotating or revoking the token ends it early.
+- On the device: `~/projects/lapis-sync/.env` with `chmod 600`. The Lapis agent runs as the same user, so it can read this file. Scripts never print the token and redact `Authorization` headers and `lps_` strings from errors.
 
-## What never leaves the device
+## What the key filter does
 
-`backup.py` skips these paths: `.env*`, `.ssh`, Chromium and other browser profiles, `cookies`, `Login Data`, `Local State`, keyrings, `*.pem`, `*.key`, `id_rsa*`, `secrets/`, `.git`, token files, and Lapis voice API keys. Inside chats and the text files it does upload, it replaces API keys, `Bearer` values, password and secret assignments, and private key blocks with `[REDACTED]`, and records what it changed. Run `--files --dry-run` and read the manifest before the first real upload.
+The filter runs on the Lapis before upload. The server runs it again on chats, chat titles, settings snapshots, scheduled tasks and prompt answers, in case a Lapis has older scripts. It replaces what it finds with `[REDACTED]`.
 
-Snapshots use allowlisted keys and drop secret-looking ones. Connector snapshots carry account labels and status, never OAuth tokens.
+- Known key formats: OpenAI, Anthropic, GitHub, AWS, Stripe, Resend, Slack, Discord, Google, Notion, ElevenLabs, GitLab, npm, Hugging Face, SendGrid, Telegram, Convex deploy keys and more. Also JSON web tokens, `Bearer` and `Basic` headers, private key blocks and passwords inside URLs.
+- Values assigned to a name such as `api_key`, `token` or `password`, and `ALL_CAPS=value` lines from env files with names such as `DB_PASS` or `SESSION_COOKIE`.
+- In chats, titles, tasks and answers only: phrases such as "the wifi password is" followed by a value with a digit, and unlabeled random strings of 32 characters or more. These are guesses, so files don't get them. A wrong guess would break the restored copy.
+
+Prompts and task changes you type on the site are refused if they hold a key, because hiding part of one would make the Lapis do the wrong thing.
+
+Whole files the backup skips:
+
+- `.env*`, `.envrc`, `*.pem`, `*.key`, `id_rsa*`, `auth.json`, token and credential files, password vaults, and lists such as `passwords.txt` or `api-keys.md`.
+- `.ssh`, `.aws`, `.kube`, `.docker`, `.git`, `secrets/`, keyrings, browser profiles and cookies.
+- `lapis-memory`, the Lapis memory folder, even if you pass it with `--root`.
+- `lapis-face` and `lapis-voice-recovery`, where the Voice app keeps its keys, notes and drafts. The backup never opens them.
+- A zip, Word or Excel file, or another binary, that holds a known key format or a secret file.
+
+The manifest and the Sync log give the reason for each one.
+
+### What it can't catch
+
+- A password with nothing around it that says so, or a plain hex key with no label. It looks the same as a commit hash.
+- Anything in a picture, audio or video.
+- PDFs, `.gz`, `.7z` and similar files, and zips with a password. They're saved, and the Sync log lists them as not checked.
+
+Keep keys in a password manager and out of chats. Run `--files --dry-run` and read the manifest before the first real upload.
+
+### Settings and connectors
+
+Settings snapshots come from `~/.config/lapis/selection.json`, hardware readings and notes the Lapis agent writes. Any value under a name such as `token`, `password`, `cookie` or `agent_id` is dropped. Connector snapshots carry account labels and status, never OAuth tokens.
+
+### Clean up older data
+
+Data saved before a rule existed keeps its original text. Count what today's filter would change, then apply it:
+
+```bash
+npx convex run admin:refilter '{"apply":false}' --prod
+npx convex run admin:refilter '{"apply":true}' --prod
+```
+
+It prints counts, never the text. Files aren't covered. The next nightly backup replaces any text file the filter now changes, but a file that's now skipped stays saved until you delete it in Files.
 
 ## Server-side guards
 
@@ -55,7 +94,7 @@ The UI asks for a storage URL only when you click Download. Convex storage URLs 
 
 ## Coding agents
 
-Agents connect at `/mcp` with OAuth (PKCE, rotating refresh tokens) or a token you create in Settings. Tokens are stored as hashes. Every tool is read-only and rechecks `ALLOWED_EMAILS` on each call. Tokens don't expire until you disconnect them, and MCP calls have no rate limit of their own yet.
+Agents connect at `/mcp` with OAuth (PKCE, rotating refresh tokens) or a token you create in Settings. Tokens are stored as hashes. Every tool is read-only and rechecks `ALLOWED_EMAILS` on each call. A token lasts until you disconnect it, unless you pick an end date of 30 days, 90 days or 1 year when you create it, and MCP calls have no rate limit of their own yet.
 
 The approval page refuses to load inside a frame and labels agent names as unverified. If you didn't start the connection, deny it. See [MCP.md](MCP.md).
 

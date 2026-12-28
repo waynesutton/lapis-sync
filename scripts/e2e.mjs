@@ -136,7 +136,27 @@ const mine = async () => (await client.query("devices:list", {})).find((d) => d.
 const chatSyncAt = (await mine()).lastSyncAt;
 await post("/sync/runs/finish", { runId: run.body.runId, status: "ok", skipped: [{ path: "workspace-7/.env", reason: "secret" }] });
 
-// 10. Restore endpoints.
+// 9a. The server filters what an older Lapis sends, and refuses keys typed on the site.
+const typedKey = "sk-" + "a1B2".repeat(6);
+const oldSnap = await post("/sync/snapshots", { batchId: `old-${slug}`, snapshots: [{ kind: "browser", schemaVersion: 1, capturedAt: now, data: { note: `use ${typedKey}`, wifi_password: "hunter22" }, redactedFields: [] }] });
+await post("/sync/tasks", { batchId: `tk-${slug}`, replaceAll: false, tasks: [{ externalId: "t2", name: "Leaky", schedule: "daily", enabled: true, message: `log in, the password is hunter22, key ${typedKey}` }] });
+const savedTasks = await client.query("tasks:list", { deviceId: dev.deviceId });
+check("an older Lapis can't store a key in a task", savedTasks.tasks.length === 2 && savedTasks.tasks.some((t) => t.message.includes("[REDACTED]")) && !JSON.stringify(savedTasks).includes(typedKey) && !JSON.stringify(savedTasks).includes("hunter22"));
+const refuses = (promise, words) => promise.then(() => false, (e) => String(e.data ?? e.message).includes(words));
+check("a prompt with a key is refused", await refuses(client.mutation("prompts:send", { deviceId: dev.deviceId, text: `use ${typedKey}` }), "key or password"));
+check("a task with a password is refused", await refuses(client.mutation("tasks:queue", { deviceId: dev.deviceId, op: "create", name: "x", schedule: "daily", message: "the password is hunter22" }), "key or password"));
+check("a hidden key can't overwrite the real one", await refuses(client.mutation("tasks:queue", { deviceId: dev.deviceId, op: "update", externalId: "t2", message: "new words [REDACTED]" }), "hidden key"));
+check("an ordinary prompt still goes through", !!(await client.mutation("prompts:send", { deviceId: dev.deviceId, text: "Reset my password reminder, then list 3 tokens" })));
+
+// 10. Restore endpoints. The device token only uploads until the owner opens restores.
+const reads = (d) => Promise.all([`files?device=${d}`, "file?id=x", `snapshots?device=${d}`, `chats?kind=messages&device=${d}`].map((p) => fetch(`${API}/sync/restore/${p}`, { headers: auth }).then((r) => r.status)));
+check("a device token can't read the backup, only its own file list", JSON.stringify(await reads(slug)) === "[200,403,403,403]" && JSON.stringify(await reads("some-other-lapis")) === "[403,403,403,403]");
+check("signed-out visitors can't open restores", await anon.mutation("devices:allowRestore", { deviceId: dev.deviceId, on: true }).then(() => false, () => true));
+await client.mutation("devices:allowRestore", { deviceId: dev.deviceId, on: true });
+const until = (await client.query("devices:list", {})).find((d) => d.slug === slug).restoreUntil;
+check("restores open for an hour", until > Date.now() + 59 * 60_000 && until <= Date.now() + 60 * 60_000);
+const snaps = await fetch(`${API}/sync/restore/snapshots`, { headers: auth }).then((r) => r.json());
+check("an older Lapis can't store a key in settings", oldSnap.status === 200 && snaps.snapshots.browser.data.wifi_password === "[REDACTED]" && !JSON.stringify(snaps).includes(typedKey) && !JSON.stringify(snaps).includes("hunter22"));
 const man = await fetch(`${API}/sync/restore/files?device=${slug}`, { headers: auth }).then((r) => r.json());
 check("restore manifest lists file", man.files?.length === 1);
 const dl = await fetch(`${API}/sync/restore/file?id=${man.files[0].id}`, { headers: auth });
@@ -263,6 +283,17 @@ check("the deleted list doesn't keep the chat's title", row.kind === "chat" && !
 await client.mutation("deletions:allow", { deletionId: row._id });
 const back = await post("/sync/ingest", { ...batch, batchId: `back-${slug}`, messages: [{ id: "m4", session_id: "s1", seq: 301, role: "user", text: "after allowing", created_at: now + 6000 }] });
 check("allowing a chat saves its new messages", back.body.accepted.inserted === 1 && (await left()) === 1);
+
+// 11d. Closing restores takes effect at once, and rotating the token closes them too.
+await client.mutation("devices:allowRestore", { deviceId: dev.deviceId, on: false });
+check("closing restores blocks reads again", JSON.stringify(await reads(slug)) === "[200,403,403,403]");
+const shut = mkdtempSync(join(tmpdir(), "lapis-shut-"));
+const refused = spawnSync("python3", ["device/restore.py", "--chats"], { encoding: "utf8", input: "", env: { ...process.env, LAPIS_SYNC_HOME: shut, CONVEX_HTTP_URL: API.replace("127.0.0.1", "localhost"), LAPIS_SYNC_TOKEN: dev.token } });
+check("restore.py says how to open them", refused.status === 1 && refused.stderr.includes("choose Allow restore"), refused.stderr.slice(-200));
+rmSync(shut, { recursive: true });
+await client.mutation("devices:allowRestore", { deviceId: dev.deviceId, on: true });
+auth.Authorization = `Bearer ${(await client.mutation("devices:rotateToken", { deviceId: dev.deviceId })).token}`;
+check("a new token starts with restores closed", JSON.stringify(await reads(slug)) === "[200,403,403,403]");
 
 // 12. Revoke blocks sync.
 await client.mutation("devices:revoke", { deviceId: dev.deviceId });

@@ -20,7 +20,8 @@
 
 - `device/lapis-backup.timer` and `device/lapis-backup.service` run `device/backup.py --auto` at night. `convex/devices.ts` answers whether a run is due.
 - `src/components/NightlyBackup.tsx` holds the on/off switch and frequency in Settings. `convex/lib/schedule.ts` has the due and late rules.
-- `convex/lib/redact.ts` mirrors the redaction rules in `device/lapis_common.py`. `scripts/redact.test.mjs` keeps them equal.
+- `convex/lib/redact.ts` mirrors the redaction rules in `device/lapis_common.py`. `scripts/redact.test.mjs` keeps them equal and checks which files `backup.py` skips.
+- `src/components/AllowRestore.tsx` opens restores for one hour, on Devices, Files and Settings. `convex/http.ts` refuses reads outside it.
 
 ## Signed-in dashboard
 
@@ -47,6 +48,7 @@
 
 ## AI agent access (MCP)
 
+- `convex/agentTokens.ts` creates agent tokens with an optional end date and disconnects them when it comes.
 - `convex/mcp.ts` defines the six read-only tools, their permissions, and the approval, connection and token functions. `convex/mcpTools.ts` holds the internal queries behind them and rechecks the allowlist.
 - `convex/http.ts` serves `/mcp`, `/.well-known`, the device API under `/api` and the static site.
 - `src/pages/Connect.tsx` is the approval page. `src/components/AgentAccess.tsx` is the Settings section.

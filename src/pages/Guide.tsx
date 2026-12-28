@@ -219,6 +219,10 @@ export function Guide() {
             scheduled runs in its app. Sync skips those records when backing up chats.
           </p>
           <SyncSchedule />
+          <p>
+            <strong>Don't archive the chat that created this task.</strong> Archiving it stops the sync. Restoring the chat leaves the
+            task off, so ask the Lapis to resume <code>Lapis Convex Sync</code> too.
+          </p>
           <Expect>
             a new entry in <Link to="/sync-log">Sync log</Link> when the Lapis uploads new or changed chats.
           </Expect>
@@ -368,6 +372,13 @@ export function Guide() {
                 <tr>
                   <td>No chats after step 6</td>
                   <td>Check <Link to="/sync-log">Sync log</Link> and <Link to="/devices">Devices</Link> for errors. A successful sync sends no chat reply.</td>
+                </tr>
+                <tr>
+                  <td>Chats stopped syncing after you archived a chat</td>
+                  <td>
+                    Restore the chat in the Lapis app under Settings, Archived chats. Then ask the Lapis to resume{" "}
+                    <code>Lapis Convex Sync</code>. Restoring the chat doesn't turn the task back on.
+                  </td>
                 </tr>
                 <tr>
                   <td>Device shows ERROR</td>

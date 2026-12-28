@@ -197,6 +197,20 @@ The Convex free plan includes about 0.5 GB of database storage and 1 GB of file 
 - Device gets 401: the token was rotated or revoked. Rotate it on Devices and update the Lapis `.env`.
 - Device gets 413: a request was over 2 MB or a file over the cap. `push.py` splits batches; raise `MAX_FILE_BYTES` if you need bigger files.
 
+## Build web apps for your Lapis
+
+[skills/lapis-webapps](skills/lapis-webapps) is an agent skill for web apps that run on a Lapis and open on your phone from **Settings > Web apps**. Its [design file](skills/lapis-webapps/DESIGN.md) has the Lapis Sync look, the Lapis runtime and security rules, and a starter app that needs only Python. You don't need to deploy Lapis Sync to use it.
+
+1. You: Open **Terminal** in the Lapis app and run this command.
+   ```bash
+   mkdir -p ~/.agents/skills/lapis-webapps && cd ~/.agents/skills/lapis-webapps && curl -fsSO https://raw.githubusercontent.com/waynesutton/lapis-sync/main/skills/lapis-webapps/SKILL.md && curl -fsSO https://raw.githubusercontent.com/waynesutton/lapis-sync/main/skills/lapis-webapps/DESIGN.md && ls -l
+   ```
+2. You: Start a new chat and send: `Use the lapis-webapps skill in ~/.agents/skills/lapis-webapps. Build me a small web app that keeps a shopping list.`
+3. Agent: Build the app, start it and tell you its name and port.
+4. You: Open it from **Settings > Web apps**.
+
+To try it without installing, attach `DESIGN.md` to a Lapis chat. The [web app design guide](https://lapis.waynesutton.ai/docs/webapps) covers updates, changing the look and fixes for common problems.
+
 ## Public docs
 
 Each deployment serves its own `/docs` and [Markdown index](docs/cloud/index.md) at `/docs.md`. Every topic has a raw link, such as `/docs/buttons.md`. The gallery shows simulated 1-bit frames. The original device scheduler names and script paths stay the same.
@@ -211,6 +225,7 @@ Run `npm run docs:check` to compare the [Pamir index](https://docs.pamir.ai/llms
 - [docs/SCHEMA.md](docs/SCHEMA.md): tables and indexes
 - [docs/SECURITY.md](docs/SECURITY.md): auth, tokens, redaction
 - [docs/MCP.md](docs/MCP.md): connect AI agents with OAuth or a token
+- [skills/lapis-webapps](skills/lapis-webapps): agent skill and design file for Lapis web apps
 - [device/README.md](device/README.md): device scripts, install and restore
 
 ## Stack

@@ -8,7 +8,7 @@
 
 Back up a Lapis One to your own Convex deployment: visible chats, workspace files, redacted settings, scheduler tasks and connector inventory, with a private web UI to search and restore them.
 
-Lapis Heap stays the source of truth. Convex is an off-device mirror you can search, export and restore from. The Lapis keeps working if Convex is down; the device queues pushes in an outbox and retries.
+Lapis Heap stays the source of truth. Convex is an off-device mirror you can search, export and restore from. If your Lapis loses its connection during a sync, unsent chats stay on the device and upload on the next one.
 
 ```text
 Lapis One                                   Your Convex deployment

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useConvexAuth } from "convex/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import designFile from "../../skills/lapis-webapps/DESIGN.md?raw";
 import { DocArticle, Sample } from "./DocArticle";
+import { asset } from "../lib/docsSite";
 import "./docs.css";
 
 const sources = import.meta.glob<string>("../../docs/cloud/*.md", {
@@ -50,7 +50,7 @@ const pages = ids.map((id) => {
   };
 });
 const title = (id: string) => pages[ids.indexOf(id)].title;
-const frame = (id: string) => "/docs/screens/" + id + "-1.png";
+const frame = (id: string) => asset("/docs/screens/" + id + "-1.png");
 const featured = ["weather", "nowplaying", "flight", "pomodoro", "charts"];
 const screens = groups.filter((g) =>
   ["Foundations", "Components", "Screens"].includes(g.group),
@@ -140,9 +140,9 @@ function Tiles({ items }: { items: string[] }) {
   );
 }
 
-export default function Docs() {
+// The GitHub Pages copy has no backend, so the app passes in its own sign-in link.
+export default function Docs({ action }: { action: ReactNode }) {
   const { pathname } = useLocation();
-  const { isAuthenticated } = useConvexAuth();
   const slug = pathname.replace(/^\/docs\/?/, "").replace(/\/$/, "") || "index";
   const index = ids.indexOf(slug);
   const page = pages[index];
@@ -179,7 +179,7 @@ export default function Docs() {
       'link[rel="canonical"]',
     );
     const home = canonical?.href;
-    if (canonical && home) canonical.href = new URL(pathname, home).href;
+    if (canonical && home) canonical.href = new URL(asset(pathname), home).href;
     return () => {
       document.title = "Lapis Sync";
       if (canonical && home) canonical.href = home;
@@ -228,7 +228,7 @@ export default function Docs() {
       {title(id)}
     </Link>
   );
-  const raw = slug === "index" ? "/docs.md" : url(slug) + ".md";
+  const raw = asset(slug === "index" ? "/docs.md" : url(slug) + ".md");
   return (
     <div className="cloud">
       <header>
@@ -242,9 +242,7 @@ export default function Docs() {
           <a className="doc-official" href="https://docs.pamir.ai/">
             Official Pamir docs <ArrowUpRight size={15} />
           </a>
-          <Link className="doc-login" to={isAuthenticated ? "/" : "/signin"}>
-            {isAuthenticated ? "Dashboard" : "Log in"}
-          </Link>
+          {action}
           <button
             className="doc-menu"
             ref={menu}
@@ -340,7 +338,7 @@ export default function Docs() {
                           width={1280}
                           height={768}
                           loading="lazy"
-                          src="/docs/images/webapps-starter.png"
+                          src={asset("/docs/images/webapps-starter.png")}
                           alt=""
                         />
                         {title("webapps")}

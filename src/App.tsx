@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useMatch } from "react-router-dom";
-import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
+import { Link, Navigate, Route, Routes, useMatch } from "react-router-dom";
+import { Authenticated, AuthLoading, Unauthenticated, useConvexAuth, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../convex/_generated/api";
 import { Layout } from "./components/Layout";
@@ -27,7 +27,7 @@ const Docs = lazy(() => import("./pages/Docs"));
 export function App() {
   // Public guides stay readable while the private session is loading.
   if (useMatch("/docs/*")) {
-    return <Suspense fallback={<Skeleton lines={3} />}><Docs /></Suspense>;
+    return <Suspense fallback={<Skeleton lines={3} />}><Docs action={<AccountLink />} /></Suspense>;
   }
   return (
     <>
@@ -53,6 +53,15 @@ export function App() {
         <OwnerGate />
       </Authenticated>
     </>
+  );
+}
+
+function AccountLink() {
+  const { isAuthenticated } = useConvexAuth();
+  return (
+    <Link className="doc-login" to={isAuthenticated ? "/" : "/signin"}>
+      {isAuthenticated ? "Dashboard" : "Log in"}
+    </Link>
   );
 }
 

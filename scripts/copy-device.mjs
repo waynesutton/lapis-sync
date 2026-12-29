@@ -6,4 +6,6 @@ const FILES = ["checkin.py", "lapis-check-in.service", "lapis-check-in.timer", "
 rmSync("public/device", { recursive: true, force: true });
 mkdirSync("public/device", { recursive: true });
 for (const f of FILES) cpSync(`device/${f}`, `public/device/${f === ".env.example" ? "env.example" : f}`);
+// Finder drops this in folders it opens, and Vite would publish it with the site.
+rmSync("public/.DS_Store", { force: true });
 console.log(`copied ${FILES.length} device files to public/device/`);

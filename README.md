@@ -1,8 +1,10 @@
 # Lapis Sync
 
+![The Lapis Sync dashboard in a browser, showing sync history and recent chats, beside the UI gallery on a phone. Sample data.](docs/images/lapis-sync-mockup.webp)
+
 [Lapis Sync](https://github.com/waynesutton/lapis-sync) is a community app by [Wayne Sutton](https://github.com/waynesutton). It isn't made by, affiliated with or supported by the official Pamir team. Pamir's own [Lapis Cloud](https://docs.pamir.ai/) is the account and AI model balance in the Lapis app. This project has nothing to do with it.
 
-[Lapis Sync docs](https://lapis.waynesutton.ai/docs) · [Official Pamir docs](https://docs.pamir.ai/)
+[Lapis Sync docs](https://waynesutton.github.io/lapis-sync/docs) · [UI gallery](https://waynesutton.github.io/lapis-sync/docs/gallery) · [Official Pamir docs](https://docs.pamir.ai/)
 
 Back up a Lapis One to your own Convex deployment: visible chats, workspace files, redacted settings, scheduler tasks and connector inventory, with a private web UI to search and restore them.
 
@@ -18,7 +20,7 @@ Lapis One                                   Your Convex deployment
                                             └────────────────────────────────┘
 ```
 
-Fork this template and deploy it to your Convex account. Anyone can read the docs or browse the [UI gallery](https://lapis.waynesutton.ai/docs/gallery). The dashboard and interactive setup guide require an approved account. All approved users share the same backups.
+Fork this template and deploy it to your Convex account. Anyone can read the docs or browse the [UI gallery](https://waynesutton.github.io/lapis-sync/docs/gallery). The dashboard and interactive setup guide require an approved account. All approved users share the same backups.
 
 ## What you get
 
@@ -209,13 +211,17 @@ The Convex free plan includes about 0.5 GB of database storage and 1 GB of file 
 3. Agent: Build the app, start it and tell you its name and port.
 4. You: Open it from **Settings > Web apps**.
 
-To try it without installing, attach `DESIGN.md` to a Lapis chat. The [web app design guide](https://lapis.waynesutton.ai/docs/webapps) covers updates, changing the look and fixes for common problems.
+To try it without installing, attach `DESIGN.md` to a Lapis chat. The [web app design guide](https://waynesutton.github.io/lapis-sync/docs/webapps) covers updates, changing the look and fixes for common problems.
 
 ## Public docs
 
-Each deployment serves its own `/docs` and [Markdown index](docs/cloud/index.md) at `/docs.md`. Every topic has a raw link, such as `/docs/buttons.md`. The gallery shows simulated 1-bit frames. The original device scheduler names and script paths stay the same.
+The docs are on [GitHub Pages](https://waynesutton.github.io/lapis-sync/docs), with the [UI gallery](https://waynesutton.github.io/lapis-sync/docs/gallery). `.github/workflows/docs.yml` builds them from `docs/cloud/` and the app's own docs pages on every push to `main`, so they share one source and one design. The Pages copy has no backend or sign-in.
 
-Edit public articles in `docs/cloud/`. Add links to the article and its Markdown file in `index.md`. Run `node --test scripts/cloud-docs.test.mjs` to check the index, links and screen assets.
+To publish them from your fork, open **Settings > Pages** and choose **GitHub Actions** as the source. Then open **Actions** and run the **Docs** workflow. It builds for your own address. Until you do that, the workflow skips itself.
+
+Each deployment also serves its own `/docs` and [Markdown index](docs/cloud/index.md) at `/docs.md`. Every topic has a raw link, such as `/docs/buttons.md`. The gallery shows simulated 1-bit frames. The original device scheduler names and script paths stay the same.
+
+Edit public articles in `docs/cloud/`. Add links to the article and its Markdown file in `index.md`. Run `node --test scripts/cloud-docs.test.mjs scripts/docs-site.test.mjs` to check the index, links, screen assets and Pages build. A push updates GitHub Pages. Your own site updates when you deploy, so check both with `npm run docs:live -- <Pages address> <your site>`.
 
 Run `npm run docs:check` to compare the [Pamir index](https://docs.pamir.ai/llms.txt) and individual pages in its [full reference](https://docs.pamir.ai/llms-full.txt) with the last review. If a page changed, review the source and revise the affected guides. Run `node scripts/check-pamir.mjs --accept` after that review to refresh the directory and fingerprints. The check never publishes changes.
 

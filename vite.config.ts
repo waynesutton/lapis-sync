@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { pagesMarkdown, writePages } from './scripts/docs-site.mjs'
 
 // Share previews need absolute URLs. Set VITE_PUBLIC_SITE_URL to your site's
 // origin to add a canonical link and absolute preview image URLs. Unset, the
@@ -22,14 +23,19 @@ function siteUrlTags(origin: string | undefined): Plugin {
 }
 
 // Only the public guides get raw URLs. The other project notes stay out of dist.
-function markdownPages(): Plugin {
+// `site` is set for GitHub Pages, where root-relative links would leave the docs.
+function markdownPages(site?: string): Plugin {
   // The skill folder holds the only copy of these two, so the site can't fall behind it.
   const skill: Record<string, string> = {
     'lapis-webapps-design.md': 'skills/lapis-webapps/DESIGN.md',
     'lapis-webapps-skill.md': 'skills/lapis-webapps/SKILL.md',
   }
   const pages = () => [...readdirSync('docs/cloud').filter(name => name.endsWith('.md')), ...Object.keys(skill)]
-  const source = (name: string) => readFileSync(skill[name] ?? 'docs/cloud/' + name, 'utf8')
+  const source = (name: string) => {
+    if (skill[name]) return readFileSync(skill[name], 'utf8')
+    const text = readFileSync('docs/cloud/' + name, 'utf8')
+    return site ? pagesMarkdown(text, site) : text
+  }
   return {
     name: 'cloud-docs',
     configureServer(server) {
@@ -52,6 +58,19 @@ function markdownPages(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
+  if (mode === 'pages') {
+    // The workflow passes the real address, so a fork builds for its own Pages site.
+    const site = (process.env.DOCS_URL || 'http://localhost:4173/lapis-sync').replace(/\/+$/, '')
+    return {
+      base: new URL(site).pathname.replace(/\/*$/, '/'),
+      build: { outDir: 'dist-docs', rolldownOptions: { input: 'pages.html' } },
+      plugins: [
+        react(),
+        markdownPages(site),
+        { name: 'docs-site', writeBundle: ({ dir }) => writePages(dir ?? 'dist-docs', site) },
+      ],
+    }
+  }
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return { plugins: [react(), markdownPages(), siteUrlTags(env.VITE_PUBLIC_SITE_URL)] }
 })

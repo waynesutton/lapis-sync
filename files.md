@@ -72,6 +72,10 @@
 - `skills/lapis-webapps/` holds the agent skill and the only copy of the web app design file. `vite.config.ts` serves both files under `/docs/`, `docs/cloud/webapps.md` explains how to use them and `src/pages/Docs.tsx` shows the design file on that page.
 - `scripts/check-pamir.mjs` compares the official index and full reference against `docs/pamir.json`. Accepting a review updates the fingerprints and official directory.
 - `scripts/cloud-docs.test.mjs` checks the public page index, internal links, code languages and frame dimensions.
+- `pages.html` and `src/pages.tsx` are the docs-only site for GitHub Pages. They reuse `src/pages/Docs.tsx` without Convex. `src/lib/docsSite.ts` prefixes paths with the repo folder. `scripts/docs-site.mjs` writes one HTML file per page, and `scripts/docs-site.test.mjs` checks that build.
+- `.github/workflows/docs.yml` publishes that build on every push to `main` when the repo has Pages turned on.
+- `scripts/check-live-docs.mjs` compares the published docs with `docs/cloud/`.
+- `docs/images/lapis-sync-mockup.webp` is the README image. It shows the real UI with sample data.
 - `src/pages/SignIn.tsx` shows Google login when it is configured, the password form, and account creation when registration and a private setup code are configured.
 - `convex/access.ts` `signInOptions` tells the sign-in screen which options are on.
 - `scripts/google-login.test.mjs` tests the access rules with local fixtures.

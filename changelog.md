@@ -14,6 +14,9 @@
 
 ### Added
 
+- Docs and UI gallery build for GitHub Pages, published on every push to `main`, with `npm run docs:live` to compare the published copies with the repo.
+- README mockup of the dashboard and UI gallery.
+- Warning in the docs and setup guide that a Lapis agent can archive chats and delete scheduled task chats from Lapis software v1.2.0.
 - Web app design guide in the docs and UI gallery, with a `lapis-webapps` agent skill, a design file and a Python starter app for web apps that run on a Lapis.
 - Setup guide warning that archiving the chat behind the sync task stops chat sync, and that restoring the chat leaves the task off.
 - Silent overnight sync on Lapis by default, with failure notifications on by default and an optional `Sync completed.` confirmation toggle in Settings (off by default).

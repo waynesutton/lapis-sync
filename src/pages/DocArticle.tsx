@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { Link } from "react-router-dom";
+import { asset, DOCS_ONLY } from "../lib/docsSite";
 
 // The public guides use a small Markdown subset. Never interpret HTML or arbitrary URL schemes.
 function inline(text: string) {
@@ -16,12 +17,15 @@ function inline(text: string) {
       const link = s.match(/^\[([^\]]+)\]\(((?:https:\/\/|\/(?!\/))[^)]+)\)$/);
       if (!link && !s.startsWith("https://")) return s;
       const [, label, url] = link ?? ["", s, s];
+      // These open a page in the reader's own dashboard, which the Pages copy doesn't have.
+      if (DOCS_ONLY && /^\/(?!docs\/|icons\/)/.test(url))
+        return <strong key={i}>{label}</strong>;
       return url.startsWith("/docs/") && !url.endsWith(".md") ? (
         <Link key={i} to={url}>
           {label}
         </Link>
       ) : (
-        <a key={i} href={url} download={url.startsWith("/icons/") || undefined}>
+        <a key={i} href={asset(url)} download={url.startsWith("/icons/") || undefined}>
           {label}
         </a>
       );
@@ -89,10 +93,10 @@ function Table({ lines }: { lines: string[] }) {
         <div className="doc-icons">
           {icons.map(({ name, path }) => (
             <figure key={path}>
-              <img src={path + ".png"} width={180} height={180} alt="" />
+              <img src={asset(path + ".png")} width={180} height={180} alt="" />
               <figcaption>{name}</figcaption>
               {["PNG", "SVG"].map((format) => (
-                <a key={format} href={path + "." + format.toLowerCase()} download
+                <a key={format} href={asset(path + "." + format.toLowerCase())} download
                   aria-label={`Download ${name} as ${format}`}>
                   {format}
                 </a>
@@ -162,7 +166,7 @@ export function DocArticle({ body }: { body: string }) {
     const picture = part.match(/^!\[(.*?)\]\((\/docs\/images\/[\w-]+\.png)\)$/);
     if (picture)
       return (
-        <img key={i} className="doc-picture" width={1280} height={768} src={picture[2]} alt={picture[1]} />
+        <img key={i} className="doc-picture" width={1280} height={768} src={asset(picture[2])} alt={picture[1]} />
       );
     if (part.startsWith("!["))
       return (
@@ -178,7 +182,7 @@ export function DocArticle({ body }: { body: string }) {
                     loading="lazy"
                     width={400}
                     height={240}
-                    src={m[2]}
+                    src={asset(m[2])}
                     alt={m[1]}
                   />
                   <figcaption>{m[1]}</figcaption>

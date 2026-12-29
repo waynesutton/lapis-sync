@@ -110,7 +110,7 @@ The Lapis app lists a server only when it uses port 1024 or higher, listens on `
 
 ### Keep it running
 
-A server started inside a chat can stop after the chat goes quiet. Restarting the Lapis ends Terminal sessions too.
+A server started inside a chat can stop after the chat goes quiet. Restarting the Lapis stops programs in Terminal too, even though its sessions come back with their names and folders.
 
 - While building, run the server in a Terminal session (tmux) named after the app.
 - When the user wants to keep the app, offer a systemd user service. Ask before you enable it. Use absolute paths, `Restart=on-failure` and `WantedBy=default.target`.

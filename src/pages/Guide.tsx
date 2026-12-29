@@ -221,7 +221,8 @@ export function Guide() {
           <SyncSchedule />
           <p>
             <strong>Don't archive the chat that created this task.</strong> Archiving it stops the sync. Restoring the chat leaves the
-            task off, so ask the Lapis to resume <code>Lapis Convex Sync</code> too.
+            task off, so ask the Lapis to resume <code>Lapis Convex Sync</code> too. Your agent can also archive chats and delete
+            scheduled task chats, so tell it to leave this one alone when you ask it to tidy up.
           </p>
           <Expect>
             a new entry in <Link to="/sync-log">Sync log</Link> when the Lapis uploads new or changed chats.

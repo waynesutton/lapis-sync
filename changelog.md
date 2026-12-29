@@ -14,6 +14,7 @@
 
 ### Added
 
+- Docs page on Cloudflare R2 and Amazon S3 as possible file storage. Neither is built or tested with Lapis Sync.
 - Docs and UI gallery build for GitHub Pages, published on every push to `main`, with `npm run docs:live` to compare the published copies with the repo.
 - README mockup of the dashboard and UI gallery.
 - Warning in the docs and setup guide that a Lapis agent can archive chats and delete scheduled task chats from Lapis software v1.2.0.
@@ -49,6 +50,7 @@
 
 ### Fixed
 
+- Export instructions now add `--include-file-storage`. Without it, the zip left out backed-up files.
 - File downloads save the file instead of opening it in the tab.
 - Search and source filters on Files stay inside the open folder.
 - Table headings no longer break in the middle of a word.

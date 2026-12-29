@@ -8,6 +8,7 @@ Back up your Lapis One or build an app for its screen. Lapis Sync is independent
 - [Check a backup](/docs/verify) · [Markdown](/docs/verify.md)
 - [Preview a restore](/docs/restore) · [Markdown](/docs/restore.md)
 - [Host your own copy](/docs/hosting) · [Markdown](/docs/hosting.md)
+- [File storage options](/docs/storage) · [Markdown](/docs/storage.md)
 
 ## Screen design
 

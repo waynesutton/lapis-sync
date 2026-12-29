@@ -157,8 +157,8 @@ export function Settings() {
             </li>
             <li>Sign back in to Google, GitHub, Notion, voice keys and WiFi in the Lapis app. Then revoke the old device.</li>
           </ol>
-          <p style={{ marginTop: 12 }}>Full off-device export of everything in this deployment, run on your computer:</p>
-          <CodeBlock code="npx convex export --path lapis-sync-backup.zip" />
+          <p style={{ marginTop: 12 }}>Full off-device export, including files, run on your computer. Leave out --prod if this site runs on your dev deployment:</p>
+          <CodeBlock code="npx convex export --prod --include-file-storage --path lapis-sync-backup.zip" />
           <div style={{ marginTop: 12 }}>
             <Note>
               To delete one file or chat, use Delete on it in Files or Chats. To delete everything, remove the Convex project in the dashboard. Convex is a backup only after you've checked the data here.

@@ -31,4 +31,8 @@ npm run upload:dev
 
 Open the URL printed by the upload. For password setup, create your account with the allowed address, setup code and a separate password. Immediately remove both registration variables in Convex. Set `VITE_PUBLIC_SITE_URL` to your site origin before building for a custom domain.
 
+## File storage
+
+Files go to Convex file storage with no extra setup. Cloudflare R2 and Amazon S3 are possible but not tested, and need code changes. See [file storage options](/docs/storage).
+
 [Connect your Lapis](/docs/connect)

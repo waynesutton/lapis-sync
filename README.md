@@ -179,9 +179,18 @@ The `VITE_` values end up in the public site bundle. Don't put secrets in them.
 
 The Convex free plan includes about 0.5 GB of database storage and 1 GB of file storage. Chats and snapshots are small. Files are not: a Lapis with 2.2 GB of workspaces won't fit, so `backup.py` caps each file at 10 MB, skips caches, build output and media, and lets you choose roots. Upgrade to a paid plan if you want everything. Check current pricing on convex.dev before you upload large trees.
 
+### Other file storage (not tested)
+
+Files go to Convex file storage by default. Two Convex components could keep them in your own bucket instead:
+
+- [Cloudflare R2](https://www.convex.dev/components/cloudflare-r2) (`@convex-dev/r2`)
+- [Convex S3](https://www.convex.dev/components/hasoo/convex-s3) (`@hasoo/convex-s3`) for Amazon S3 and S3-compatible services
+
+Neither is installed or tested with Lapis Sync, and both need code changes to uploads, downloads, deletes and restore. Chats, settings and search stay in Convex either way. See [File storage options](https://waynesutton.github.io/lapis-sync/docs/storage) for what would change.
+
 ## Export, delete and restore
 
-- Full export of everything in the deployment: `npx convex export --path lapis-sync-backup.zip`
+- Full export of everything in the deployment: `npx convex export --prod --include-file-storage --path lapis-sync-backup.zip`. Leave out `--prod` for your dev deployment. Without `--include-file-storage`, the zip has no files.
 - Download a project folder, or every folder, as a zip from Files. **Restore to Lapis** on a folder copies a message that puts its missing files back.
 - Restore onto a Lapis: choose **Allow restore** on Devices, then see the checklist in Settings in the UI and in [device/README.md](device/README.md). Lapis Heap is read-only, so chats come back as `chats-export.md` and `.json` files plus this UI, not as a re-import.
 - Delete one file or chat from the dashboard. Your Lapis keeps its own copy, and new backups leave it out until you allow it again in Settings.

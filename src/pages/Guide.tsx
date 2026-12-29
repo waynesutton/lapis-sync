@@ -288,7 +288,7 @@ export function Guide() {
             Your backup already lives in your Convex account. This step saves one more copy as a zip on your Mac. Open the Terminal app,
             go to the folder where you keep this project, and run:
           </p>
-          <CodeBlock code="npx convex export --prod --path ~/Downloads/lapis-sync-backup.zip" />
+          <CodeBlock code="npx convex export --prod --include-file-storage --path ~/Downloads/lapis-sync-backup.zip" />
           <Expect>lapis-sync-backup.zip in your Downloads folder.</Expect>
         </Step>
 

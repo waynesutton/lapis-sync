@@ -105,4 +105,4 @@ Convex's command-line MCP server is separate. Use it on dev only, and never pass
 - One file or chat: choose Delete on it in the dashboard. The file's bytes go at once, so its storage URL stops working. A chat's messages are cleared in the seconds after. The server keeps the file's path or the chat's ID and start date, so the next backup can't add it again. It doesn't keep the chat's title. Settings lists these and can allow them again.
 - Deleting here doesn't touch the Lapis, including the chat batches it keeps in `outbox/sent/`. Exports you made earlier still hold the item too.
 - One device: revoke it, then delete its rows in the dashboard. Remove in the UI only works on a device with no backed-up chats or files, so a misclick can't wipe a backup.
-- Everything: `npx convex export` first if you want a copy, then delete the project in the Convex dashboard.
+- Everything: `npx convex export --prod --include-file-storage --path lapis-sync-backup.zip` first if you want a copy, then delete the project in the Convex dashboard.

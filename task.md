@@ -6,6 +6,8 @@
 
 ## Completed
 
+- [x] 2026-12-31 Quiet finish for the nightly sync. The instructions no longer hold reply text to copy. All 52 tests passed, and the 2:00 AM run on a real Lapis left only a status card.
+
 - [x] 2026-12-29 Docs and UI gallery on GitHub Pages, README mockup and Lapis software v1.2.0 wording. All 52 tests, typecheck and both builds passed. 49 pages and their links checked at 320px and 1280px.
 
 - [x] 2026-12-28 05:42 UTC Stronger key filter, upload-only device tokens with a one-hour restore switch, server-side filtering, optional end dates for agent tokens, and corrected security docs. Backups also stay out of the Voice app folder. All 50 tests, 75 device API checks and 29 MCP checks passed on an isolated backend.

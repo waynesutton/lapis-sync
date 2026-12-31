@@ -46,6 +46,14 @@ def normalize_notify(raw):
     }
 
 
+def notify_file(sync_notify):
+    # The agent copies any reply text it can see in its instructions, so the
+    # confirmation wording reaches it only when the owner turned it on.
+    if sync_notify["onComplete"]:
+        return dict(sync_notify, finalReply="Sync completed.")
+    return sync_notify
+
+
 def describe(c):
     what = {
         "create": "create",
@@ -80,7 +88,7 @@ def do_pending(client):
         print("skip prompts: %s" % e, file=sys.stderr)
         prompts = []
     # Keep notification preferences in their own file so do_report never deletes them.
-    write_json(notify_path(), sync_notify)
+    write_json(notify_path(), notify_file(sync_notify))
     write_json(commands_path(), {"commands": cmds, "prompts": prompts, "syncNotify": sync_notify})
     if not cmds:
         print("no pending task changes")

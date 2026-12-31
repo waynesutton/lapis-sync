@@ -71,8 +71,10 @@ Include each of the three providers, with `connected: false` for one that isn't 
 python3 ~/projects/lapis-sync/scripts/tasks.py report > /dev/null
 ```
 
-## 7. Report
+## 7. Finish
 
-- On success (scheduled run): call `scheduler_report_outcome` with outcome `"no_change"` only, then end the run immediately with no assistant text, no chat reply, no `ok`, and no notification. Answers go only to the website.
-- On success (manual run): end silently with no chat reply, even when nothing was queued. Answers go only to the website.
-- On failure: report only the failed step and a short, sanitized reason. Never include tokens, file contents or chat text. For scheduled runs, read `~/projects/lapis-sync/sync-notify.json` if it exists (default `{"onFail": true}`): when `onFail` is true, report the failure through `scheduler_report_outcome` with no extra chat reply; when `onFail` is false, call `scheduler_report_outcome` with outcome `"no_change"` and end silently. For manual runs, show the error once.
+Skip this step when `sync_prompt.md` sent you here. Its own last step finishes the run. Answers to prompts go only to the website.
+
+- Success, scheduled run: call `tools.scheduler_report_outcome({ outcome: "no_change", summary: "Device check done" })` as the last tool call, then end your turn with an empty final message. The Lapis app shows the summary as a status card.
+- Success, manual run: end your turn with an empty final message, even when nothing was queued.
+- Failure: name only the failed step and a short, sanitized reason. Never include tokens, file contents or chat text. Do not call `scheduler_report_outcome`, because it would record a failed run as a successful check. Send the reason as your final message. In a scheduled run, also call `tools.scheduler_notify_user` once with the reason, unless `onFail` is false in `~/projects/lapis-sync/sync-notify.json`.

@@ -202,7 +202,7 @@ client.get.side_effect = [
 ]
 assert tasks.do_pending(client) == 0
 notify = json.loads((Path(sys.argv[1]) / "sync-notify.json").read_text())
-assert notify == {"onFail": True, "onComplete": True}, notify
+assert notify == {"onFail": True, "onComplete": True, "finalReply": "Sync completed."}, notify
 cmd_doc = json.loads((Path(sys.argv[1]) / "task-commands.json").read_text())
 assert cmd_doc["syncNotify"] == {"onFail": True, "onComplete": True}
 
@@ -210,19 +210,21 @@ assert cmd_doc["syncNotify"] == {"onFail": True, "onComplete": True}
 client.post.return_value = {"applied": 1, "failed": 0, "ignored": 0}
 assert tasks.do_report(client) == 0
 assert not (Path(sys.argv[1]) / "task-commands.json").exists()
-assert json.loads((Path(sys.argv[1]) / "sync-notify.json").read_text()) == {"onFail": True, "onComplete": True}
+assert json.loads((Path(sys.argv[1]) / "sync-notify.json").read_text()) == {"onFail": True, "onComplete": True, "finalReply": "Sync completed."}
 `,
       home,
     ],
   );
 });
 
-test("prompts enforce silent no_change on default success and Sync completed when enabled", () => {
-  assert.match(prompt, /scheduler_report_outcome.*no_change/);
+test("prompts report a quiet outcome and never contain reply text to copy", () => {
+  assert.match(prompt, /scheduler_report_outcome\(\{ outcome: "no_change", summary:/);
   assert.match(prompt, /sync-notify\.json/);
-  assert.match(prompt, /Sync completed\./);
-  assert.match(devicePrompt, /scheduler_report_outcome.*no_change/);
-  assert.match(SYNC_MESSAGE, /no_change/);
-  assert.match(SYNC_MESSAGE, /Sync completed\./);
-  assert.match(APPLY_MESSAGE, /no_change/);
+  assert.match(prompt, /finalReply/);
+  assert.match(devicePrompt, /scheduler_report_outcome\(\{ outcome: "no_change", summary:/);
+  // The agent repeated reply wording it saw here, even inside "never say" rules.
+  for (const text of [prompt, devicePrompt, SYNC_MESSAGE, APPLY_MESSAGE]) {
+    assert.doesNotMatch(text, /Sync completed/i);
+    assert.doesNotMatch(text, /[`"]ok[`"](?!:)/);
+  }
 });
